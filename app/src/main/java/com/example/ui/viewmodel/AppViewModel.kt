@@ -2052,9 +2052,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var automationJob: Job? = null
 
     /**
-     * Continuous background automation worker.
-     * Periodically monitors automation window, auto-restores Meta connection,
-     * and triggers automatic generation & publication to Facebook Page without manual intervention.
+     * In-process scheduler while the app process is alive.
+     * It may generate opportunity drafts during the configured window.
+     * It does not publish; public publishing requires an explicitly approved draft
+     * and a separate user-invoked publishing action.
      */
     fun startAutomationScheduler() {
         if (automationJob?.isActive == true) return
