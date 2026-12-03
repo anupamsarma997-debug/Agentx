@@ -1,6 +1,10 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.graphics.Bitmap
 import java.io.File
 import java.util.UUID
@@ -2509,7 +2513,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 size = size
             )
             if (path != null) {
-                showMessage("${size.displayName} meme image created successfully!")
+                val savedToGallery = saveGeneratedImageToGallery(path)
+                showMessage(
+                    if (savedToGallery) "${size.displayName} meme image saved to Gallery → Pictures → MyThikana."
+                    else "${size.displayName} meme image created in app storage. Gallery save was unavailable."
+                )
                 onResult(path)
             } else {
                 showMessage("Failed to generate meme image.")
@@ -2517,6 +2525,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+
+    private suspend fun saveGeneratedImageToGallery(imagePath: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+            val source = File(imagePath.removePrefix("file://"))
+            if (!source.exists()) return@withContext false
+            val extension = source.extension.lowercase().takeIf { it in setOf("jpg", "jpeg", "png", "webp") } ?: "png"
+            val mimeType = when (extension) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                else -> "image/png"
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "mythikana_meme_${System.currentTimeMillis()}.$extension")
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MyThikana")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = getApplication<Application>().contentResolver
+            val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@withContext false
+            try {
+                resolver.openOutputStream(destination)?.use { output ->
+                    source.inputStream().use { it.copyTo(output) }
+                } ?: throw IllegalStateException("Gallery output stream unavailable")
+                resolver.update(destination, ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }, null, null)
+                true
+            } catch (_: Exception) {
+                resolver.delete(destination, null, null)
+                false
+            }
+        }
 
     fun dismissValidationDialog() {
         _activeValidationResult.value = null
