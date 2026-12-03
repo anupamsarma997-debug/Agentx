@@ -106,7 +106,7 @@ class GeminiAndMetaIntegrationTest {
             description = "Recruitment for 120 engineers",
             category = "GOVERNMENT_JOB",
             region = "ASSAM",
-            deadline = "2026-11-30"
+            deadline = "2030-11-30"
         )
         val outcome = engine.generateContent(fact, ContentType.JOB_ALERT, ContentPlatform.BOTH, ContentLength.SHORT)
         assertTrue(outcome is ContentCreationOutcome.Success)
