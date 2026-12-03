@@ -116,7 +116,10 @@ App-open may request an idempotent daily campaign and immediately show progress.
 - Add benchmark set for Hindi, Hinglish and Roman Assamese outputs.
 
 ### Phase D — Media generation
-- Add provider adapters for image/video workflows.
+- Android Reel Studio now uses Jetpack Media3 Transformer for on-device 9:16 (1080×1920) crop/scale and MP4 export. This is the free-first editing path and does not require a cloud video API.
+- The current editor accepts one source video at a time. Multi-clip sequencing, burned-in captions, voice-over mixing, music licensing checks and template transitions remain follow-up work.
+- AI text-to-video is a separate provider integration. Do not claim it is enabled until a server-side provider adapter, credentials, quota/cost guard, job polling, media storage and end-to-end tests exist.
+- Prefer a provider with a genuine free allowance, but treat free credits as limited and changeable. Never embed provider secrets in the APK or silently switch to paid generation.
 - Verify model and asset licences, public media URL requirements and storage costs.
 - Keep fallback output labelled as fallback.
 
@@ -132,3 +135,9 @@ App-open may request an idempotent daily campaign and immediately show progress.
 
 ## Definition of done
 A feature is complete only when its real integration works, tests pass, failure states are visible, licence/security review is recorded, and the UI does not claim more than the system actually did. A blueprint or placeholder is not a completed integration.
+
+
+## Free-first Reel implementation status (December 2026)
+- Implemented on the Android feature branch: Reel Studio route, video picker, on-device Media3 Transformer export, vertical 1080×1920 crop/scale and private app Movies output.
+- Not yet implemented: external text-to-video provider. No provider has been selected or authenticated; the screen explicitly discloses this rather than showing a fake generated clip.
+- Next acceptance gates: CI build/test, test with short/long and landscape/portrait phone videos, add multi-clip composition, caption/voice-over layers, and only then connect a server-side AI video provider with a hard free-credit budget.
