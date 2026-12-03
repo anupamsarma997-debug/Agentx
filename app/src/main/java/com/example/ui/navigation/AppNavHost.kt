@@ -13,6 +13,7 @@ import com.example.ui.screens.generator.GeneratorScreen
 import com.example.ui.screens.opportunities.OpportunitiesScreen
 import com.example.ui.screens.opportunities.OpportunityDetailScreen
 import com.example.ui.screens.queue.ContentPreviewScreen
+import com.example.ui.screens.reel.ReelStudioScreen
 import com.example.ui.screens.queue.ContentQueueScreen
 import com.example.ui.screens.settings.LogsScreen
 import com.example.ui.screens.settings.MetaConnectionScreen
@@ -101,7 +102,7 @@ fun AppNavHost(
                 }
             )
         }
-        composable(route = Screen.Chat.route) {
+        composable(route = Screen.ReelStudio.route) {\n            ReelStudioScreen()\n        }\n        composable(route = Screen.Chat.route) {
             ChatScreen(
                 viewModel = viewModel
             )
