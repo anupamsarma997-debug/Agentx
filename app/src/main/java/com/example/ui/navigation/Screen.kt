@@ -113,6 +113,7 @@ sealed class Screen(
             Dashboard,
             Opportunities,
             Generator,
+            ReelStudio,
             Chat,
             ContentQueue,
             Settings
