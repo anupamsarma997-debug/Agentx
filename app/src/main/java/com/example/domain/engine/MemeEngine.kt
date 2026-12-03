@@ -209,7 +209,7 @@ class MemeEngine(
             contentHash = contentHash,
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis(),
-            rawJson = "{\\"generation_mode\\":\\"local_fallback\\"}"
+            rawJson = """{"generation_mode":"local_fallback"}"""
         )
     }
 
