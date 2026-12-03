@@ -32,23 +32,32 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.data.remote.ai.AIResult
+import com.example.data.remote.ai.GeminiClient
 import com.example.domain.media.LocalReelRenderer
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
 @Composable
 fun ReelStudioScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedVideos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var topicPrompt by remember { mutableStateOf("Guwahati mein direct-owner accommodation discovery") }
     var caption by remember { mutableStateOf("MyThikana — Apna stay, seedha owner se baat.") }
     var voiceover by remember { mutableStateOf("") }
+    var generatedScenes by remember { mutableStateOf("") }
+    var aiGenerating by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Choose one or more clips. The editor will join them into a vertical Reel.") }
+    var status by remember { mutableStateOf("Generate a script, then choose your own video clips.") }
     var outputPath by remember { mutableStateOf<String?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
 
@@ -58,7 +67,7 @@ fun ReelStudioScreen() {
         if (uris.isNotEmpty()) {
             selectedVideos = uris
             outputPath = null
-            status = "${uris.size} clip(s) selected. Add a caption or optional voice-over."
+            status = "\${uris.size} clip(s) selected. Add a caption or optional voice-over."
         }
     }
 
@@ -77,7 +86,7 @@ fun ReelStudioScreen() {
 
     fun exportWithVoiceover(audioUri: Uri?) {
         val movieDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
-        val output = File(movieDir, "mythikana_reel_${System.currentTimeMillis()}.mp4")
+        val output = File(movieDir, "mythikana_reel_\${System.currentTimeMillis()}.mp4")
         LocalReelRenderer(context).exportVerticalReel(
             inputUris = selectedVideos,
             caption = caption.trim(),
@@ -86,7 +95,7 @@ fun ReelStudioScreen() {
             onCompleted = { file ->
                 exporting = false
                 outputPath = file.absolutePath
-                status = "Reel exported. It contains ${selectedVideos.size} clip(s) and is saved in the app's Movies folder."
+                status = "Reel exported. It contains \${selectedVideos.size} clip(s) and is saved in the app's Movies folder."
             },
             onFailure = { message ->
                 exporting = false
@@ -100,8 +109,64 @@ fun ReelStudioScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("MyThikana Reel Studio", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(
+            value = topicPrompt,
+            onValueChange = { topicPrompt = it },
+            label = { Text("Reel topic / idea") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    aiGenerating = true
+                    status = "Gemini is preparing a MyThikana Reel script…"
+                    val system = """You are MyThikana's truthful social video creative director. Create an original short Reel plan in natural Hinglish. MyThikana is an India-wide accommodation discovery platform that helps travellers contact property owners directly. Never claim verified safety, guaranteed availability, lowest price, a booking/payment service, or a real viral trend unless supplied as verified facts. Return JSON only with keys: title, hook, caption, voiceover, scenes. scenes is an array of 3 to 5 objects with durationSeconds, visualDescription, onScreenText, voiceoverText. Total duration should be 20 to 30 seconds. Keep dialogue natural and concise."""
+                    val result = GeminiClient().generateContent(
+                        system,
+                        "Create an original MyThikana Reel for this topic: \${topicPrompt.trim()}. Brand URL: https://mythikana.vercel.app/. Do not invent facts or claim a trend is viral."
+                    )
+                    when (result) {
+                        is AIResult.Success -> {
+                            try {
+                                val raw = result.jsonText
+                                val start = raw.indexOf('{')
+                                val end = raw.lastIndexOf('}')
+                                require(start >= 0 && end > start) { "AI did not return a JSON Reel plan." }
+                                val json = JSONObject(raw.substring(start, end + 1))
+                                caption = json.optString("caption", caption)
+                                voiceover = json.optString("voiceover", "")
+                                val scenes = json.optJSONArray("scenes")
+                                generatedScenes = if (scenes == null) "" else (0 until scenes.length()).joinToString("\n") { index ->
+                                    val scene = scenes.optJSONObject(index) ?: JSONObject()
+                                    "\${index + 1}. \${scene.optString("visualDescription")} — \${scene.optString("onScreenText")}"
+                                }
+                                status = "AI script ready. Review the wording, select matching clips and create your Reel."
+                            } catch (error: Exception) {
+                                status = "Could not read AI Reel plan: \${error.localizedMessage ?: "Invalid response"}"
+                            }
+                        }
+                        is AIResult.ConfigurationRequired -> status = result.message
+                        is AIResult.Error -> status = "AI script failed: \${result.message}"
+                    }
+                    aiGenerating = false
+                }
+            },
+            enabled = !aiGenerating && topicPrompt.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (aiGenerating) CircularProgressIndicator() else Text("Generate Reel Script with AI")
+        }
+        if (generatedScenes.isNotBlank()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("AI scene plan", style = MaterialTheme.typography.titleSmall)
+                    Text(generatedScenes, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         Text(
-            "Free-first editor • Processing on this Android phone",
+            "Free-first editor • processing on this Android phone",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -114,7 +179,7 @@ fun ReelStudioScreen() {
                 Text("• Join multiple video clips in selection order")
                 Text("• Format to vertical 9:16 (1080 × 1920)")
                 Text("• Burn in your caption")
-                Text("• Optional Hindi/English phone-generated voice-over")
+                Text("• Optional phone-generated Hindi voice-over")
                 Text("• Export MP4 locally; no video-generation subscription")
             }
         }
@@ -127,7 +192,7 @@ fun ReelStudioScreen() {
             Text(if (selectedVideos.isEmpty()) "Choose video clips" else "Choose clips again")
         }
         if (selectedVideos.isNotEmpty()) {
-            Text("${selectedVideos.size} clip(s) selected", style = MaterialTheme.typography.bodySmall)
+            Text("\${selectedVideos.size} clip(s) selected", style = MaterialTheme.typography.bodySmall)
         }
         OutlinedTextField(
             value = caption,
@@ -140,7 +205,7 @@ fun ReelStudioScreen() {
             value = voiceover,
             onValueChange = { voiceover = it },
             label = { Text("Voice-over script (optional)") },
-            placeholder = { Text("Yahan apna Hindi ya English dialogue likhein…") },
+            placeholder = { Text("Yahan apna Hindi dialogue likhein…") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2
         )
@@ -158,7 +223,7 @@ fun ReelStudioScreen() {
                     }
                     val movieDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                     movieDir.mkdirs()
-                    val audioFile = File(movieDir, "mythikana_voice_${System.currentTimeMillis()}.wav")
+                    val audioFile = File(movieDir, "mythikana_voice_\${System.currentTimeMillis()}.wav")
                     engine.language = Locale("hi", "IN")
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = Unit
@@ -178,19 +243,14 @@ fun ReelStudioScreen() {
                     })
                     exporting = true
                     status = "Generating voice-over with your phone's speech engine…"
-                    val result = engine.synthesizeToFile(
-                        voiceover,
-                        Bundle(),
-                        audioFile,
-                        "mythikana_voiceover"
-                    )
+                    val result = engine.synthesizeToFile(voiceover, Bundle(), audioFile, "mythikana_voiceover")
                     if (result == TextToSpeech.ERROR) {
                         exporting = false
                         status = "Phone could not create the voice-over file."
                     }
                 }
             },
-            enabled = selectedVideos.isNotEmpty() && !exporting,
+            enabled = selectedVideos.isNotEmpty() && !exporting && !aiGenerating,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (exporting) CircularProgressIndicator()
@@ -202,7 +262,7 @@ fun ReelStudioScreen() {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "AI script generation and AI text-to-video are separate services. This editor never claims to generate AI footage. Use only footage and music you own or are licensed to use.",
+            "AI script and scene planning use your configured Gemini API. The editor assembles your selected footage locally. Direct text-to-video model generation is not enabled; no paid provider is called. Use only footage and music you own or are licensed to use.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
