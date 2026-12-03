@@ -102,7 +102,10 @@ fun AppNavHost(
                 }
             )
         }
-        composable(route = Screen.ReelStudio.route) {\n            ReelStudioScreen()\n        }\n        composable(route = Screen.Chat.route) {
+        composable(route = Screen.ReelStudio.route) {
+            ReelStudioScreen()
+        }
+        composable(route = Screen.Chat.route) {
             ChatScreen(
                 viewModel = viewModel
             )
