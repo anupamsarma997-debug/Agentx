@@ -45,6 +45,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -77,6 +89,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.io.File
+import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +107,10 @@ fun ContentPreviewScreen(
     val metaConnection by viewModel.metaConnection.collectAsState()
     val content = queue.firstOrNull { it.id == contentId }
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var manualActionStatus by remember { mutableStateOf("") }
 
     var selectedPublishTarget by remember { mutableStateOf(PublishTargetPlatform.FACEBOOK_ONLY) }
     var isEditing by remember { mutableStateOf(false) }
@@ -709,6 +727,74 @@ fun ContentPreviewScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
+                // Manual publishing tools remain available even when no social account is connected.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Manual sharing & download", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Social account connect nahi hai? Koi baat nahi. Caption copy karke Facebook, Instagram ya WhatsApp par manually paste/share karein.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = {
+                                val textToCopy = listOf(content.title, content.body, content.caption, content.hashtags)
+                                    .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                                clipboard.setText(AnnotatedString(textToCopy))
+                                manualActionStatus = "Caption + hashtags copied. Ab social app mein paste kar sakte hain."
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("btn_copy_manual_content")
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Copy caption + hashtags")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val textToShare = listOf(content.title, content.body, content.caption, content.hashtags)
+                                    .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, textToShare)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Share MyThikana content"))
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("btn_share_manual_content")
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Share / Open another app")
+                        }
+                        if (!content.imageUrl.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        manualActionStatus = "Image download ho raha hai…"
+                                        val saved = saveContentImageToGallery(context, content.imageUrl)
+                                        manualActionStatus = if (saved) {
+                                            "Image Gallery → Pictures → MyThikana mein save ho gayi."
+                                        } else {
+                                            "Image download nahi ho payi. Image preview check karein; caption copy/share available hai."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("btn_download_content_image")
+                            ) {
+                                Icon(Icons.Default.Image, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Download image to phone")
+                            }
+                        }
+                        if (manualActionStatus.isNotBlank()) {
+                            Text(manualActionStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
                 // Workflow Actions: APPROVE, REJECT, REGENERATE
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -816,3 +902,41 @@ fun GenerationStatusBadge(status: GenerationStatus, modifier: Modifier = Modifie
         )
     }
 }
+
+
+private suspend fun saveContentImageToGallery(context: android.content.Context, imageLocation: String): Boolean =
+    withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "mythikana_content_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MyThikana")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return@withContext false
+        try {
+            resolver.openOutputStream(destination)?.use { output ->
+                val parsed = Uri.parse(imageLocation)
+                val sourceFile = when (parsed.scheme) {
+                    "file" -> File(parsed.path ?: return@withContext false)
+                    null -> File(imageLocation)
+                    else -> null
+                }
+                if (sourceFile != null) {
+                    if (!sourceFile.exists()) throw IllegalStateException("Image file not found")
+                    sourceFile.inputStream().use { it.copyTo(output) }
+                } else {
+                    URL(imageLocation).openStream().use { it.copyTo(output) }
+                }
+            } ?: throw IllegalStateException("Gallery output stream unavailable")
+            resolver.update(destination, ContentValues().apply {
+                put(MediaStore.Images.Media.IS_PENDING, 0)
+            }, null, null)
+            true
+        } catch (_: Exception) {
+            resolver.delete(destination, null, null)
+            false
+        }
+    }
