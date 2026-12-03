@@ -45,7 +45,15 @@ sealed class Screen(
         unselectedIcon = Icons.Outlined.AutoAwesome
     )
 
-    data object ReelStudio : Screen(\n        route = "reel_studio",\n        title = "Reel Studio",\n        selectedIcon = Icons.Filled.Movie,\n        unselectedIcon = Icons.Filled.Movie,\n        navLabel = "Reels"\n    )\n\n    data object Chat : Screen(
+    data object ReelStudio : Screen(
+        route = "reel_studio",
+        title = "Reel Studio",
+        selectedIcon = Icons.Filled.Movie,
+        unselectedIcon = Icons.Filled.Movie,
+        navLabel = "Reels"
+    )
+
+    data object Chat : Screen(
         route = "chat",
         title = "AI Chat",
         selectedIcon = Icons.Filled.Chat,
