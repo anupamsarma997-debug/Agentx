@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,7 +78,6 @@ fun ReelStudioScreen() {
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Default.Movie, contentDescription = null)
-            Spacer(Modifier.height(0.dp))
             Text(if (selectedVideo == null) "Choose video" else "Choose another video")
         }
         selectedVideo?.let {
@@ -99,7 +99,7 @@ fun ReelStudioScreen() {
                         outputPath = file.absolutePath
                         status = "Reel exported successfully. It is saved in the app's Movies folder."
                     },
-                    onError = { message ->
+                    onFailure = { message ->
                         exporting = false
                         status = "Export failed: $message"
                     }
