@@ -149,5 +149,6 @@ A feature is complete only when its real integration works, tests pass, failure 
 - Multi-clip picker and concatenated sequence via Media3 Composition.
 - Optional on-screen caption overlay via Media3 OverlayEffect/TextOverlay.
 - Optional device-local Hindi TTS voice-over; generated audio is passed as a separate audio sequence.
+- Completed MP4 is copied into Android Gallery → Movies → MyThikana on Android 10+; private app storage remains the fallback.
 - Gemini-powered Hinglish script/scene planning with explicit truthfulness guardrails.
 - AI script generation requires a configured Gemini API key. Text-to-video model footage remains unavailable until a separately reviewed, affordable/free model provider or a device-fit on-device engine is chosen.
