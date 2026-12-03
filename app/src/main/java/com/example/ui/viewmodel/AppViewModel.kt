@@ -2158,7 +2158,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     hashtags = outcome.result.hashtags.joinToString(", "),
                                     sourceUrl = outcome.result.sourceUrl,
                                     sourceName = outcome.result.sourceName,
-                                    generationStatus = if (isAutoScheduled) GenerationStatus.GENERATED.name else GenerationStatus.APPROVED.name,
+                                    generationStatus = GenerationStatus.GENERATED.name,
                                     isSourceVerified = true,
                                     imageUrl = postBanner
                                 )
@@ -2176,23 +2176,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 // 2. Publish approved & pending posts to Facebook Page and Instagram
-                // Scheduled automation is draft-only. Publishing requires a separate human action.
-                val pendingPosts = if (isAutoScheduled) emptyList() else contentDao.getAllContentSync()
-                    .filter {
-                        it.facebookPostId.isNullOrBlank() &&
-                            it.generationStatus == GenerationStatus.APPROVED.name
-                    }
-                    .take(settings.value.dailyPostTarget.coerceAtLeast(3))
-
-                // Never launch OAuth or publishing as a side effect of the scheduled draft run.
-                if (!isAutoScheduled) {
-                    if (!metaConnection.value.isFacebookConnected && metaConnectionRepository.hasSavedConnection()) {
-                        metaConnectionRepository.restoreSavedConnection()
-                    }
-                    if (!metaConnection.value.isFacebookConnected) {
-                        connectDirectFacebookPage()
-                    }
-                }
+                // This automation method is draft-generation only. Public publishing is handled
+                // exclusively by the explicit, human-invoked publish action below.
+                val pendingPosts = emptyList<ContentEntity>()
 
                 val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
 
@@ -2262,7 +2248,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
             val pendingPosts = contentDao.getAllContentSync()
-                .filter { it.facebookPostId.isNullOrBlank() }
+                .filter {
+                    it.facebookPostId.isNullOrBlank() &&
+                        it.generationStatus == GenerationStatus.APPROVED.name
+                }
             if (pendingPosts.isEmpty()) {
                 // If no posts in queue, run automation job to generate and post!
                 showMessage("No pending posts found. Starting automation job to generate and post...")
