@@ -19,7 +19,7 @@ import java.io.File
  * It performs real local media processing; it does not call a paid cloud video API.
  * AI-generated clips are supplied by a separate provider adapter when configured.
  */
-@UnstableApi
+@OptIn(UnstableApi::class)
 class LocalReelRenderer(context: Context) {
     private val appContext = context.applicationContext
 
