@@ -67,7 +67,7 @@ fun ReelStudioScreen() {
         if (uris.isNotEmpty()) {
             selectedVideos = uris
             outputPath = null
-            status = "\${uris.size} clip(s) selected. Add a caption or optional voice-over."
+            status = "${uris.size} clip(s) selected. Add a caption or optional voice-over."
         }
     }
 
@@ -86,7 +86,7 @@ fun ReelStudioScreen() {
 
     fun exportWithVoiceover(audioUri: Uri?) {
         val movieDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
-        val output = File(movieDir, "mythikana_reel_\${System.currentTimeMillis()}.mp4")
+        val output = File(movieDir, "mythikana_reel_${System.currentTimeMillis()}.mp4")
         LocalReelRenderer(context).exportVerticalReel(
             inputUris = selectedVideos,
             caption = caption.trim(),
@@ -95,7 +95,7 @@ fun ReelStudioScreen() {
             onCompleted = { file ->
                 exporting = false
                 outputPath = file.absolutePath
-                status = "Reel exported. It contains \${selectedVideos.size} clip(s) and is saved in the app's Movies folder."
+                status = "Reel exported. It contains ${selectedVideos.size} clip(s) and is saved in the app's Movies folder."
             },
             onFailure = { message ->
                 exporting = false
@@ -124,7 +124,7 @@ fun ReelStudioScreen() {
                     val system = """You are MyThikana's truthful social video creative director. Create an original short Reel plan in natural Hinglish. MyThikana is an India-wide accommodation discovery platform that helps travellers contact property owners directly. Never claim verified safety, guaranteed availability, lowest price, a booking/payment service, or a real viral trend unless supplied as verified facts. Return JSON only with keys: title, hook, caption, voiceover, scenes. scenes is an array of 3 to 5 objects with durationSeconds, visualDescription, onScreenText, voiceoverText. Total duration should be 20 to 30 seconds. Keep dialogue natural and concise."""
                     val result = GeminiClient().generateContent(
                         system,
-                        "Create an original MyThikana Reel for this topic: \${topicPrompt.trim()}. Brand URL: https://mythikana.vercel.app/. Do not invent facts or claim a trend is viral."
+                        "Create an original MyThikana Reel for this topic: ${topicPrompt.trim()}. Brand URL: https://mythikana.vercel.app/. Do not invent facts or claim a trend is viral."
                     )
                     when (result) {
                         is AIResult.Success -> {
@@ -139,15 +139,15 @@ fun ReelStudioScreen() {
                                 val scenes = json.optJSONArray("scenes")
                                 generatedScenes = if (scenes == null) "" else (0 until scenes.length()).joinToString("\n") { index ->
                                     val scene = scenes.optJSONObject(index) ?: JSONObject()
-                                    "\${index + 1}. \${scene.optString("visualDescription")} — \${scene.optString("onScreenText")}"
+                                    "${index + 1}. ${scene.optString("visualDescription")} — ${scene.optString("onScreenText")}"
                                 }
                                 status = "AI script ready. Review the wording, select matching clips and create your Reel."
                             } catch (error: Exception) {
-                                status = "Could not read AI Reel plan: \${error.localizedMessage ?: "Invalid response"}"
+                                status = "Could not read AI Reel plan: ${error.localizedMessage ?: "Invalid response"}"
                             }
                         }
                         is AIResult.ConfigurationRequired -> status = result.message
-                        is AIResult.Error -> status = "AI script failed: \${result.message}"
+                        is AIResult.Error -> status = "AI script failed: ${result.message}"
                     }
                     aiGenerating = false
                 }
@@ -192,7 +192,7 @@ fun ReelStudioScreen() {
             Text(if (selectedVideos.isEmpty()) "Choose video clips" else "Choose clips again")
         }
         if (selectedVideos.isNotEmpty()) {
-            Text("\${selectedVideos.size} clip(s) selected", style = MaterialTheme.typography.bodySmall)
+            Text("${selectedVideos.size} clip(s) selected", style = MaterialTheme.typography.bodySmall)
         }
         OutlinedTextField(
             value = caption,
@@ -223,7 +223,7 @@ fun ReelStudioScreen() {
                     }
                     val movieDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                     movieDir.mkdirs()
-                    val audioFile = File(movieDir, "mythikana_voice_\${System.currentTimeMillis()}.wav")
+                    val audioFile = File(movieDir, "mythikana_voice_${System.currentTimeMillis()}.wav")
                     engine.language = Locale("hi", "IN")
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = Unit
