@@ -1931,6 +1931,124 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _isAutomationRunning = MutableStateFlow(false)
     val isAutomationRunning: StateFlow<Boolean> = _isAutomationRunning.asStateFlow()
 
+    // MyThikana brand campaign: one idempotent draft run per India-local calendar day.
+    private var myThikanaDailyCampaignJob: Job? = null
+
+    fun onAppOpened() {
+        if (!settings.value.automationEnabled) return
+        if (myThikanaDailyCampaignJob?.isActive == true) return
+
+        val zone = try { java.time.ZoneId.of(settings.value.timezone) }
+            catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+        val today = java.time.LocalDate.now(zone).toString()
+        val prefs = getApplication<Application>().getSharedPreferences(
+            "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+        )
+        if (prefs.getString("last_campaign_date", "") == today) return
+
+        // Persist the guard before starting so rapid activity resumes cannot start duplicate runs.
+        prefs.edit().putString("last_campaign_date", today).apply()
+        myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
+            var memesCreated = 0
+            var reelCreated = false
+            try {
+                val brandUrl = "https://mythikana.vercel.app/"
+                val creativeTopics = listOf(
+                    Triple(
+                        "Guest searching for a clean room",
+                        "A traveller wants to discover hotels, homestays or rooms in India and contact the property owner directly. Create an original, friendly Hinglish joke. Do not invent prices, availability, reviews or guarantees.",
+                        com.example.data.model.meme.MemeFormat.TOP_BOTTOM
+                    ),
+                    Triple(
+                        "Property owner wants more direct enquiries",
+                        "A hotel or homestay owner wants travellers to discover the property and contact them directly. Explain MyThikana's discovery idea without promising bookings, rankings or income.",
+                        com.example.data.model.meme.MemeFormat.CHAT_STYLE
+                    ),
+                    Triple(
+                        "Last-minute travel room search",
+                        "A relatable travel moment: friends plan a trip, then remember they need a place to stay. MyThikana helps discover accommodation and contact owners directly. No false availability or price claims.",
+                        com.example.data.model.meme.MemeFormat.EXPECTATION_REALITY
+                    )
+                )
+
+                for ((topicTitle, contextText, format) in creativeTopics) {
+                    val topic = com.example.data.model.meme.MemeTopic(
+                        topic = topicTitle,
+                        context = contextText,
+                        category = "TRAVEL_AND_HOSPITALITY",
+                        region = "INDIA",
+                        sourceName = "MyThikana brand creative brief (not a live trend source)",
+                        sourceUrl = brandUrl,
+                        verificationStatus = VerificationStatus.NEEDS_REVIEW.name
+                    )
+                    when (val outcome = memeRepository.generateAndSaveMeme(topic, format)) {
+                        is com.example.domain.engine.MemeGenerationOutcome.Success -> {
+                            val draft = outcome.draft
+                            val banner = try {
+                                postImageGenerator.generateMemeBanner(
+                                    memeId = draft.id,
+                                    topic = draft.topic,
+                                    setup = draft.setupText,
+                                    punchline = draft.punchlineText,
+                                    formatName = draft.memeFormat.displayName,
+                                    size = PostImageSize.SQUARE
+                                )
+                            } catch (_: Exception) { null }
+
+                            contentDao.insertContent(
+                                ContentEntity(
+                                    id = draft.id,
+                                    sourceOpportunityId = draft.sourceOpportunityId ?: draft.id,
+                                    contentType = ContentType.MEME_POST.name,
+                                    platform = ContentPlatform.BOTH.name,
+                                    title = "MyThikana Meme: ${draft.topic}",
+                                    body = "${draft.setupText}\n\n${draft.punchlineText}",
+                                    caption = draft.caption,
+                                    hashtags = draft.hashtags.joinToString(", "),
+                                    sourceUrl = brandUrl,
+                                    sourceName = "MyThikana",
+                                    createdAt = draft.createdAt,
+                                    updatedAt = draft.updatedAt,
+                                    generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                                    verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                                    aiModel = "Gemini",
+                                    imageUrl = banner
+                                )
+                            )
+                            memesCreated++
+                        }
+                        else -> AppLogger.warn("MyThikanaAgent", "Meme", "Daily meme draft was not created: $outcome")
+                    }
+                }
+
+                val reelTopic = com.example.data.model.reel.ReelTopic(
+                    topic = "MyThikana: discover a stay, contact the owner directly",
+                    context = "Create a 30-second original promotional Reel concept in Hinglish for MyThikana, an India-wide accommodation discovery platform for hotels, homestays, cottages, hostels, PGs and monthly rooms. Explain discovery and direct owner contact. Do not claim a booking is completed, do not invent availability, prices, ratings, savings or viral trend status. End with a clear call to explore the website.",
+                    category = "TRAVEL_AND_HOSPITALITY",
+                    region = "INDIA",
+                    sourceName = "MyThikana brand creative brief (not a live trend source)",
+                    sourceUrl = brandUrl,
+                    verificationStatus = VerificationStatus.NEEDS_REVIEW.name
+                )
+                when (val result = reelRepository.generateReel(
+                    topic = reelTopic,
+                    reelType = com.example.data.model.reel.ReelType.MEME_REEL,
+                    durationSeconds = 30,
+                    language = ReelLanguage.HINGLISH,
+                    settings = settings.value
+                )) {
+                    is ReelGenerationOutcome.Success -> reelCreated = true
+                    else -> AppLogger.warn("MyThikanaAgent", "Reel", "Daily Reel concept was not created: $result")
+                }
+
+                showMessage("MyThikana daily drafts ready: $memesCreated memes, Reel: ${if (reelCreated) "ready" else "not created"}. Review before publishing.")
+                AppLogger.info("MyThikanaAgent", "DailyRun", "Created $memesCreated meme drafts; Reel created=$reelCreated. Nothing was published.")
+            } catch (e: Exception) {
+                AppLogger.error("MyThikanaAgent", "DailyRun", "Daily creative run failed: ${e.localizedMessage}", e)
+            }
+        }
+    }
+
     private var automationJob: Job? = null
 
     /**
@@ -2040,7 +2158,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     hashtags = outcome.result.hashtags.joinToString(", "),
                                     sourceUrl = outcome.result.sourceUrl,
                                     sourceName = outcome.result.sourceName,
-                                    generationStatus = GenerationStatus.APPROVED.name,
+                                    generationStatus = if (isAutoScheduled) GenerationStatus.GENERATED.name else GenerationStatus.APPROVED.name,
                                     isSourceVerified = true,
                                     imageUrl = postBanner
                                 )
@@ -2058,19 +2176,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 // 2. Publish approved & pending posts to Facebook Page and Instagram
-                val pendingPosts = contentDao.getAllContentSync()
+                // Scheduled automation is draft-only. Publishing requires a separate human action.
+                val pendingPosts = if (isAutoScheduled) emptyList() else contentDao.getAllContentSync()
                     .filter {
                         it.facebookPostId.isNullOrBlank() &&
-                            (it.generationStatus == GenerationStatus.APPROVED.name || it.generationStatus == GenerationStatus.NEEDS_REVIEW.name)
+                            it.generationStatus == GenerationStatus.APPROVED.name
                     }
                     .take(settings.value.dailyPostTarget.coerceAtLeast(3))
 
-                // Ensure Facebook Page connection is active
-                if (!metaConnection.value.isFacebookConnected && metaConnectionRepository.hasSavedConnection()) {
-                    metaConnectionRepository.restoreSavedConnection()
-                }
-                if (!metaConnection.value.isFacebookConnected) {
-                    connectDirectFacebookPage()
+                // Never launch OAuth or publishing as a side effect of the scheduled draft run.
+                if (!isAutoScheduled) {
+                    if (!metaConnection.value.isFacebookConnected && metaConnectionRepository.hasSavedConnection()) {
+                        metaConnectionRepository.restoreSavedConnection()
+                    }
+                    if (!metaConnection.value.isFacebookConnected) {
+                        connectDirectFacebookPage()
+                    }
                 }
 
                 val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
