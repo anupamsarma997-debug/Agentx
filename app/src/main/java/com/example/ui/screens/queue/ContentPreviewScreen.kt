@@ -86,11 +86,10 @@ import com.example.domain.generator.PostImageSize
 import com.example.ui.screens.opportunities.VerificationBadge
 import com.example.ui.viewmodel.AppViewModel
 import java.io.File
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.io.File
-import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -907,9 +906,18 @@ fun GenerationStatusBadge(status: GenerationStatus, modifier: Modifier = Modifie
 private suspend fun saveContentImageToGallery(context: android.content.Context, imageLocation: String): Boolean =
     withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+        val parsed = Uri.parse(imageLocation)
+        val extension = (parsed.lastPathSegment ?: imageLocation.substringBefore('?'))
+            .substringAfterLast('.', "jpg").lowercase()
+            .takeIf { it in setOf("jpg", "jpeg", "png", "webp") } ?: "jpg"
+        val mimeType = when (extension) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            else -> "image/jpeg"
+        }
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "mythikana_content_${System.currentTimeMillis()}.jpg")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "mythikana_content_${System.currentTimeMillis()}.$extension")
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MyThikana")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -918,18 +926,18 @@ private suspend fun saveContentImageToGallery(context: android.content.Context, 
             ?: return@withContext false
         try {
             resolver.openOutputStream(destination)?.use { output ->
-                val parsed = Uri.parse(imageLocation)
-                val sourceFile = when (parsed.scheme) {
-                    "file" -> File(parsed.path ?: return@withContext false)
-                    null -> File(imageLocation)
-                    else -> null
+                val input = when (parsed.scheme) {
+                    "file" -> File(parsed.path ?: throw IllegalArgumentException("Invalid file path"))
+                        .takeIf { it.exists() }?.inputStream()
+                        ?: throw IllegalStateException("Image file not found")
+                    "content" -> resolver.openInputStream(parsed)
+                        ?: throw IllegalStateException("Image content unavailable")
+                    "http", "https" -> URL(imageLocation).openStream()
+                    null -> File(imageLocation).takeIf { it.exists() }?.inputStream()
+                        ?: throw IllegalStateException("Image file not found")
+                    else -> throw IllegalArgumentException("Unsupported image location")
                 }
-                if (sourceFile != null) {
-                    if (!sourceFile.exists()) throw IllegalStateException("Image file not found")
-                    sourceFile.inputStream().use { it.copyTo(output) }
-                } else {
-                    URL(imageLocation).openStream().use { it.copyTo(output) }
-                }
+                input.use { it.copyTo(output) }
             } ?: throw IllegalStateException("Gallery output stream unavailable")
             resolver.update(destination, ContentValues().apply {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
