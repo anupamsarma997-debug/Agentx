@@ -27,7 +27,7 @@ class LocalReelRenderer(context: Context) {
         inputUri: Uri,
         outputFile: File,
         onCompleted: (File) -> Unit,
-        onError: (String) -> Unit
+        onFailure: (String) -> Unit
     ) {
         outputFile.parentFile?.mkdirs()
         if (outputFile.exists()) outputFile.delete()
@@ -46,7 +46,7 @@ class LocalReelRenderer(context: Context) {
                 if (outputFile.exists() && outputFile.length() > 0L) {
                     onCompleted(outputFile)
                 } else {
-                    onError("Export reported completion but no MP4 file was created.")
+                    onFailure("Export reported completion but no MP4 file was created.")
                 }
             }
 
@@ -56,7 +56,7 @@ class LocalReelRenderer(context: Context) {
                 exportException: ExportException
             ) {
                 outputFile.delete()
-                onError(exportException.localizedMessage ?: "Video export failed.")
+                onFailure(exportException.localizedMessage ?: "Video export failed.")
             }
         }
 
@@ -67,7 +67,7 @@ class LocalReelRenderer(context: Context) {
                 .start(editedItem, outputFile.absolutePath)
         } catch (error: Exception) {
             outputFile.delete()
-            onError(error.localizedMessage ?: "Could not start video export.")
+            onFailure(error.localizedMessage ?: "Could not start video export.")
         }
     }
 }
