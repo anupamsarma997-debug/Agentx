@@ -63,9 +63,10 @@ sealed class Screen(
 
     data object ContentQueue : Screen(
         route = "content_queue",
-        title = "Queue",
+        title = "Content Library",
         selectedIcon = Icons.Filled.Schedule,
-        unselectedIcon = Icons.Outlined.Schedule
+        unselectedIcon = Icons.Outlined.Schedule,
+        navLabel = "Library"
     )
 
     data object Settings : Screen(
