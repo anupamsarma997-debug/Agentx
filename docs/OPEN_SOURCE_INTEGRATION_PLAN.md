@@ -116,8 +116,10 @@ App-open may request an idempotent daily campaign and immediately show progress.
 - Add benchmark set for Hindi, Hinglish and Roman Assamese outputs.
 
 ### Phase D — Media generation
-- Android Reel Studio now uses Jetpack Media3 Transformer for on-device 9:16 (1080×1920) crop/scale and MP4 export. This is the free-first editing path and does not require a cloud video API.
-- The current editor accepts one source video at a time. Multi-clip sequencing, burned-in captions, voice-over mixing, music licensing checks and template transitions remain follow-up work.
+- Android Reel Studio uses Jetpack Media3 Transformer for on-device multi-clip sequencing, 9:16 (1080×1920) crop/scale, burned-in caption overlays and MP4 export. This is the free-first editing path and does not require a cloud video API.
+- Reel Studio can request an AI-authored Hinglish Reel script and scene plan through the app's configured Gemini text-generation client. The user reviews the script, chooses source clips, and the app composes them locally.
+- Optional voice-over is synthesized with the Android device's installed TextToSpeech engine and mixed into the local composition. Availability and voice quality depend on the phone's installed TTS voices.
+- The current implementation does not generate new photorealistic video footage from text. A dedicated text-to-video model/provider is not enabled; do not label user-supplied footage as AI-generated.
 - AI text-to-video is a separate provider integration. Do not claim it is enabled until a server-side provider adapter, credentials, quota/cost guard, job polling, media storage and end-to-end tests exist.
 - Prefer a provider with a genuine free allowance, but treat free credits as limited and changeable. Never embed provider secrets in the APK or silently switch to paid generation.
 - Verify model and asset licences, public media URL requirements and storage costs.
@@ -139,5 +141,13 @@ A feature is complete only when its real integration works, tests pass, failure 
 
 ## Free-first Reel implementation status (December 2026)
 - Implemented on the Android feature branch: Reel Studio route, video picker, on-device Media3 Transformer export, vertical 1080×1920 crop/scale and private app Movies output.
-- Not yet implemented: external text-to-video provider. No provider has been selected or authenticated; the screen explicitly discloses this rather than showing a fake generated clip.
+- Not yet implemented: direct text-to-video / image-to-video model inference. No genuinely free, production-ready API is configured. On-device open models reviewed require multi-gigabyte model packs and/or flagship-class hardware; do not silently download them or burden entry-level Android phones.
 - Next acceptance gates: CI build/test, test with short/long and landscape/portrait phone videos, add multi-clip composition, caption/voice-over layers, and only then connect a server-side AI video provider with a hard free-credit budget.
+
+
+## Reel Studio implementation update
+- Multi-clip picker and concatenated sequence via Media3 Composition.
+- Optional on-screen caption overlay via Media3 OverlayEffect/TextOverlay.
+- Optional device-local Hindi TTS voice-over; generated audio is passed as a separate audio sequence.
+- Gemini-powered Hinglish script/scene planning with explicit truthfulness guardrails.
+- AI script generation requires a configured Gemini API key. Text-to-video model footage remains unavailable until a separately reviewed, affordable/free model provider or a device-fit on-device engine is chosen.
