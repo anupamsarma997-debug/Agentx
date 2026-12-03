@@ -68,6 +68,10 @@ jobs:
             sed -i "s|^META_REDIRECT_URI=.*|META_REDIRECT_URI=$META_REDIRECT_URI|" .env || echo "META_REDIRECT_URI=$META_REDIRECT_URI" >> .env
           fi
 
+      - name: Run Unit Tests
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache
+
       - name: Build Debug APK
         run: |
           ./gradlew assembleDebug --stacktrace --no-daemon --no-configuration-cache
