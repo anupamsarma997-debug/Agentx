@@ -1,6 +1,9 @@
 package com.example.ui.screens.reel
 
+import android.content.ContentValues
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -40,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.remote.ai.AIResult
 import com.example.data.remote.ai.GeminiClient
 import com.example.domain.media.LocalReelRenderer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
@@ -93,9 +98,18 @@ fun ReelStudioScreen() {
             voiceoverUri = audioUri,
             outputFile = output,
             onCompleted = { file ->
-                exporting = false
-                outputPath = file.absolutePath
-                status = "Reel exported. It contains ${selectedVideos.size} clip(s) and is saved in the app's Movies folder."
+                scope.launch(Dispatchers.IO) {
+                    val galleryUri = saveReelToGallery(context, file)
+                    withContext(Dispatchers.Main) {
+                        exporting = false
+                        outputPath = galleryUri?.toString() ?: file.absolutePath
+                        status = if (galleryUri != null) {
+                            "Reel exported and saved to Gallery → Movies → MyThikana (${selectedVideos.size} clips)."
+                        } else {
+                            "Reel exported to the app's private Movies folder. Gallery copy was unavailable."
+                        }
+                    }
+                }
             },
             onFailure = { message ->
                 exporting = false
@@ -266,5 +280,31 @@ fun ReelStudioScreen() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+
+private fun saveReelToGallery(context: android.content.Context, source: File): Uri? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/MyThikana")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+    }
+    val resolver = context.contentResolver
+    val destination = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+    return try {
+        resolver.openOutputStream(destination)?.use { output ->
+            source.inputStream().use { input -> input.copyTo(output) }
+        } ?: throw IllegalStateException("Gallery output stream unavailable")
+        val completed = ContentValues().apply {
+            put(MediaStore.Video.Media.IS_PENDING, 0)
+        }
+        resolver.update(destination, completed, null, null)
+        destination
+    } catch (_: Exception) {
+        resolver.delete(destination, null, null)
+        null
     }
 }
