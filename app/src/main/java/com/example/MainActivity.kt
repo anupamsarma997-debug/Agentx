@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         appViewModel.refreshMetaConnection()
+        // Start the idempotent daily MyThikana draft run when the user opens the app.
+        appViewModel.onAppOpened()
     }
 
     private fun handleIncomingOAuthIntent(intent: Intent?) {
