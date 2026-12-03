@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -44,7 +45,7 @@ sealed class Screen(
         unselectedIcon = Icons.Outlined.AutoAwesome
     )
 
-    data object Chat : Screen(
+    data object ReelStudio : Screen(\n        route = "reel_studio",\n        title = "Reel Studio",\n        selectedIcon = Icons.Filled.Movie,\n        unselectedIcon = Icons.Filled.Movie,\n        navLabel = "Reels"\n    )\n\n    data object Chat : Screen(
         route = "chat",
         title = "AI Chat",
         selectedIcon = Icons.Filled.Chat,
