@@ -370,7 +370,11 @@ class GraphApiMetaPublisher(
             val effectiveImageUrl = if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
                 imageUrl
             } else {
-undefined            }
+                // Instagram Graph API requires a publicly reachable HTTPS image URL.
+                return@withContext PublishResult.Failure(
+                    error = "Instagram needs a publicly reachable HTTPS image URL. The local file was not published."
+                )
+            }
             bodyBuilder.append("image_url=").append(URLEncoder.encode(effectiveImageUrl, "UTF-8"))
             bodyBuilder.append("&caption=").append(URLEncoder.encode(caption, "UTF-8"))
             bodyBuilder.append("&access_token=").append(URLEncoder.encode(pageToken, "UTF-8"))
