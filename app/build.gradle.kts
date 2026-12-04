@@ -18,7 +18,7 @@ if (envFile.exists()) {
   } catch (_: Exception) {}
 }
 var envChanged = false
-listOf("GEMINI_API_KEY", "META_APP_ID", "META_REDIRECT_URI").forEach { key ->
+listOf("GEMINI_API_KEY", "META_APP_ID", "META_REDIRECT_URI", "AGENT_BACKEND_URL").forEach { key ->
   val envVal = System.getenv(key)
   if (!envVal.isNullOrBlank() && (envProps.getProperty(key).isNullOrBlank() || envProps.getProperty(key).startsWith("MY_") || envProps.getProperty(key).startsWith("YOUR_"))) {
     envProps.setProperty(key, envVal.trim())
@@ -49,6 +49,8 @@ android {
 
     val metaAppId = (envProps.getProperty("META_APP_ID") ?: System.getenv("META_APP_ID") ?: "").trim()
     buildConfigField("String", "META_APP_ID", "\"$metaAppId\"")
+    val agentBackendUrl = (envProps.getProperty("AGENT_BACKEND_URL") ?: System.getenv("AGENT_BACKEND_URL") ?: "").trim().trimEnd('/')
+    buildConfigField("String", "AGENT_BACKEND_URL", "\"$agentBackendUrl\"")
 
     val rawRedirectUri = (envProps.getProperty("META_REDIRECT_URI") ?: System.getenv("META_REDIRECT_URI") ?: "").trim()
     val metaRedirectUri = if (rawRedirectUri.isNotBlank() && !rawRedirectUri.startsWith("http://localhost") && !rawRedirectUri.startsWith("http://127.0.0.1")) {
