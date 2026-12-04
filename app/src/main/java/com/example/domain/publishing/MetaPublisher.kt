@@ -37,7 +37,7 @@ sealed interface PublishResult {
 }
 
 /**
- * Real production implementation of Meta Graph API publisher (v26.0 / v20.0).
+ * Real production implementation of Meta Graph API publisher (v27.0).
  * Connects directly to Facebook Page feed & photos endpoints with saved Page Access Token.
  * Tokens are retrieved safely from hardware-backed encrypted storage and never exposed in logs.
  */
