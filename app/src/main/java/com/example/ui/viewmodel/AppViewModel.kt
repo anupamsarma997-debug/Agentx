@@ -33,6 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.withContext
 import com.example.data.model.content.ContentLength
 import com.example.data.model.content.ContentPlatform
@@ -47,6 +49,8 @@ import com.example.data.model.opportunity.OpportunityRegion
 import com.example.data.model.opportunity.SourceTier
 import com.example.data.model.opportunity.VerificationStatus
 import com.example.data.remote.ai.GeminiClient
+import com.example.data.remote.agents.AgentOrchestratorClient
+import com.example.data.remote.meta.MetaInsightsClient
 import com.example.data.remote.meta.MetaOAuthConfig
 import com.example.data.remote.meta.MetaOAuthClient
 import com.example.data.remote.meta.MetaOAuthResult
@@ -220,6 +224,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val authManager = FirebaseAuthManager(application.applicationContext)
     val authState: StateFlow<AuthState> = authManager.authState
     val currentUser: StateFlow<AuthUser?> = authManager.currentUser
+
+    // Secure cloud agent orchestration and first-party Meta audience metrics.
+    val agentOrchestratorClient = AgentOrchestratorClient()
+    val metaInsightsClient = MetaInsightsClient(tokenStore)
 
     // Diagnostic In-App Logs Flow
     val appLogs: StateFlow<List<AppLogEntity>> = database.appLogDao().getRecentLogs(150)
@@ -1928,9 +1936,183 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Manually runs the real ten-stage cloud workflow. This never publishes content.
+     * Each generated item is saved as a review-required draft.
+     */
+    fun runAgentTeamNow() {
+        if (_isAgentWorkflowRunning.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            executeCloudAgentTeam()
+        }
+    }
+
+    private suspend fun executeCloudAgentTeam() {
+        if (!agentOrchestratorClient.isConfigured) {
+            _agentRunStatus.value = "Cloud backend URL missing. Configure AGENT_BACKEND_URL; local drafts are not ten-agent runs."
+            withContext(Dispatchers.Main) {
+                showMessage("Agent backend abhi configure nahi hai. Secure backend deploy hone ke baad 10 agents run honge.")
+            }
+            return
+        }
+        if (_isAgentWorkflowRunning.value) return
+        _isAgentWorkflowRunning.value = true
+        _agentRunStatus.value = "Starting ten specialist agents…"
+        try {
+            val idToken = authManager.getIdToken()
+                ?: throw IllegalStateException("Google/Firebase sign-in required for the private agent backend.")
+
+            val pageId = metaConnectionRepository.connectionState.value.facebookPage?.pageId
+            val metrics = if (!pageId.isNullOrBlank()) {
+                metaInsightsClient.fetchLastSevenDays(pageId)
+            } else {
+                JSONObject().apply {
+                    put("status", "NO_DATA")
+                    put("reason", "No connected Facebook Page.")
+                    put("metrics", JSONObject())
+                }
+            }
+
+            val previousCampaigns = contentDao.getAllContentSync()
+                .take(8)
+                .map { item ->
+                    JSONObject().apply {
+                        put("title", item.title.take(180))
+                        put("body", item.body.take(350))
+                        put("createdAt", item.createdAt)
+                        put("status", item.generationStatus)
+                    }
+                }
+
+            val socialStatus = if (!pageId.isNullOrBlank()) "CONNECTED" else "NOT_CONNECTED"
+            val response = agentOrchestratorClient.runTeam(
+                firebaseIdToken = idToken,
+                language = "HINGLISH",
+                locationFocus = "India-wide, with Assam and Northeast India priority",
+                previousCampaigns = previousCampaigns,
+                performanceMetrics = metrics,
+                socialAccountStatus = socialStatus
+            )
+
+            val agents = response.optJSONArray("agents") ?: JSONArray()
+            val completed = response.optInt("completedAgentCount", 0)
+            val total = response.optInt("agentCount", 10)
+            val qualityStatus = response.optString("qualityStatus", "NEEDS_REVIEW")
+            var savedCount = 0
+
+            val content = response.optJSONObject("content")
+            val memes = content?.optJSONArray("memes") ?: JSONArray()
+            for (index in 0 until memes.length()) {
+                val meme = memes.optJSONObject(index) ?: continue
+                val title = meme.optString("title").ifBlank { "MyThikana daily meme" }
+                val setup = meme.optString("setup")
+                val punchline = meme.optString("punchline")
+                if (setup.isBlank() || punchline.isBlank()) continue
+                val hashtagsValue = meme.opt("hashtags")
+                val hashtags = when (hashtagsValue) {
+                    is JSONArray -> (0 until hashtagsValue.length()).mapNotNull { hashtagsValue.optString(it).takeIf(String::isNotBlank) }.joinToString(", ")
+                    is String -> hashtagsValue
+                    else -> ""
+                }
+                val now = System.currentTimeMillis()
+                contentDao.insertContent(
+                    ContentEntity(
+                        id = "agent_meme_${UUID.randomUUID()}",
+                        sourceOpportunityId = "agent_run_${response.optString("runId")}",
+                        contentType = ContentType.MEME_POST.name,
+                        platform = ContentPlatform.BOTH.name,
+                        title = title.take(180),
+                        body = "$setup\n\n$punchline".take(5000),
+                        caption = meme.optString("caption").take(2000),
+                        hashtags = hashtags.take(1000),
+                        sourceUrl = "https://mythikana.vercel.app/",
+                        sourceName = "MyThikana 10-Agent Workflow",
+                        createdAt = now,
+                        updatedAt = now,
+                        generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                        verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                        aiModel = "Gemini 2.5 Flash · 10-agent workflow",
+                        errorMessage = if (qualityStatus == "PASS") null else "Quality Checker requested revision. Review carefully before approval."
+                    )
+                )
+                savedCount++
+            }
+
+            val reel = content?.optJSONObject("reel")
+            if (reel != null) {
+                val voiceover = reel.optString("voiceover")
+                val title = reel.optString("title").ifBlank { "MyThikana Reel concept" }
+                if (voiceover.isNotBlank()) {
+                    val hashtagValue = reel.opt("hashtags")
+                    val hashtags = when (hashtagValue) {
+                        is JSONArray -> (0 until hashtagValue.length()).mapNotNull { hashtagValue.optString(it).takeIf(String::isNotBlank) }.joinToString(", ")
+                        is String -> hashtagValue
+                        else -> ""
+                    }
+                    val scenes = reel.optJSONArray("scenes")?.let { array ->
+                        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let { scene ->
+                            "${scene.optString("durationSeconds")}s — ${scene.optString("visual")} | ${scene.optString("onScreenText")}"
+                        } }.joinToString("\n")
+                    }.orEmpty()
+                    val now = System.currentTimeMillis()
+                    contentDao.insertContent(
+                        ContentEntity(
+                            id = "agent_reel_${UUID.randomUUID()}",
+                            sourceOpportunityId = "agent_run_${response.optString("runId")}",
+                            contentType = ContentType.GENERAL_INFORMATION.name,
+                            platform = ContentPlatform.BOTH.name,
+                            title = "Reel Script: $title".take(180),
+                            body = "$voiceover\n\nSCENES\n$scenes".take(5000),
+                            caption = reel.optString("caption").take(2000),
+                            hashtags = hashtags.take(1000),
+                            sourceUrl = "https://mythikana.vercel.app/",
+                            sourceName = "MyThikana 10-Agent Workflow",
+                            createdAt = now,
+                            updatedAt = now,
+                            generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                            verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                            aiModel = "Gemini 2.5 Flash · 10-agent workflow",
+                            errorMessage = if (qualityStatus == "PASS") null else "Quality Checker requested revision. Review carefully before approval."
+                        )
+                    )
+                    savedCount++
+                }
+            }
+
+            val workflow = response.optString("workflowStatus", "PARTIAL")
+            val publisher = response.optJSONObject("publication")
+            _agentRunStatus.value = "$workflow • $completed/$total agents completed • $savedCount drafts saved • Publishing waits for your approval"
+            _lastAgentRunSummary.value = "Quality: $qualityStatus | Publisher: ${publisher?.optString("status") ?: "WAITING_FOR_USER_APPROVAL"}"
+            withContext(Dispatchers.Main) {
+                showMessage("10-agent workflow finished: $completed/$total agents, $savedCount drafts saved. Public posting nahi hua.")
+            }
+            AppLogger.info("MyThikanaAgents", "WorkflowComplete", "Workflow $workflow; $completed/$total agents; $savedCount review drafts.")
+        } catch (e: Exception) {
+            _agentRunStatus.value = "Agent run failed: ${e.localizedMessage ?: "check sign-in and backend settings"}"
+            AppLogger.error("MyThikanaAgents", "WorkflowFailed", "Ten-agent workflow failed", e)
+            withContext(Dispatchers.Main) {
+                showMessage("Agent workflow failed: ${e.localizedMessage ?: "Please retry."}")
+            }
+        } finally {
+            _isAgentWorkflowRunning.value = false
+        }
+    }
+
     fun getWindowStatus(): WindowStatus {
         return automationManager.getWindowStatusDescription(settings.value)
     }
+
+    private val _isAgentWorkflowRunning = MutableStateFlow(false)
+    val isAgentWorkflowRunning: StateFlow<Boolean> = _isAgentWorkflowRunning.asStateFlow()
+
+    private val _agentRunStatus = MutableStateFlow(
+        if (agentOrchestratorClient.isConfigured) "Cloud agent backend configured; waiting for a run."
+        else "Cloud agent backend not configured. Local draft fallback only."
+    )
+    val agentRunStatus: StateFlow<String> = _agentRunStatus.asStateFlow()
+
+    private val _lastAgentRunSummary = MutableStateFlow<String?>(null)
+    val lastAgentRunSummary: StateFlow<String?> = _lastAgentRunSummary.asStateFlow()
 
     private val _isAutomationRunning = MutableStateFlow(false)
     val isAutomationRunning: StateFlow<Boolean> = _isAutomationRunning.asStateFlow()
@@ -1952,6 +2134,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         // Persist the guard before starting so rapid activity resumes cannot start duplicate runs.
         prefs.edit().putString("last_campaign_date", today).apply()
+        if (agentOrchestratorClient.isConfigured) {
+            myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
+                executeCloudAgentTeam()
+            }
+            return
+        }
+
         myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
             var memesCreated = 0
             var reelCreated = false
