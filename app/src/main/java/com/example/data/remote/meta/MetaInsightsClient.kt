@@ -20,7 +20,6 @@ class MetaInsightsClient(
         private const val GRAPH_VERSION = "v27.0"
         private val METRICS = listOf(
             "page_impressions",
-            "page_engaged_users",
             "page_post_engagements"
         )
     }
