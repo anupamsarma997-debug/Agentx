@@ -115,8 +115,7 @@ fun DashboardScreen(
                     Text(if (isScanning) "Preparing…" else "Ready to create", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Make MyThikana
-impossible to ignore.", color = Color.White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Make MyThikana\nimpossible to ignore.", color = Color.White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
                 Text("Create useful, original content that helps travellers discover stays and helps property owners get direct enquiries.", color = Color(0xFFE5E7EB), fontSize = 13.sp, lineHeight = 19.sp)
                 Spacer(Modifier.height(18.dp))
