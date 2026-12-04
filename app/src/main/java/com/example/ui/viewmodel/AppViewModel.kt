@@ -1948,7 +1948,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun executeCloudAgentTeam() {
+    private suspend fun executeCloudAgentTeam(isDailyRun: Boolean = false) {
         if (!agentOrchestratorClient.isConfigured) {
             _agentRunStatus.value = "Cloud backend URL missing. Configure AGENT_BACKEND_URL; local drafts are not ten-agent runs."
             withContext(Dispatchers.Main) {
@@ -2088,6 +2088,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.Main) {
                 showMessage("10-agent workflow finished: $completed/$total agents, $savedCount drafts saved. Public posting nahi hua.")
             }
+            if (isDailyRun) {
+                val zone = try { java.time.ZoneId.of(settings.value.timezone) }
+                    catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+                val today = java.time.LocalDate.now(zone).toString()
+                getApplication<Application>().getSharedPreferences(
+                    "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+                ).edit().putString("last_campaign_date", today).apply()
+            }
             AppLogger.info("MyThikanaAgents", "WorkflowComplete", "Workflow $workflow; $completed/$total agents; $savedCount review drafts.")
         } catch (e: Exception) {
             _agentRunStatus.value = "Agent run failed: ${e.localizedMessage ?: "check sign-in and backend settings"}"
@@ -2134,11 +2142,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
         if (prefs.getString("last_campaign_date", "") == today) return
 
-        // Persist the guard before starting so rapid activity resumes cannot start duplicate runs.
-        prefs.edit().putString("last_campaign_date", today).apply()
         if (agentOrchestratorClient.isConfigured) {
             myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
-                executeCloudAgentTeam()
+                executeCloudAgentTeam(isDailyRun = true)
             }
             return
         }
