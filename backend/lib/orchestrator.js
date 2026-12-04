@@ -71,12 +71,12 @@ export async function runMyThikanaAgentTeam(request) {
     task: "Find current, source-backed trends and meme/video angles for Indian travel and accommodation discovery."
   }, { useSearch: true, maxOutputTokens: 1000 });
 
-  const research = await runRole("research-agent", "Research Agent", "research", {
+  const research = await run("research-agent", "Research Agent", "research", {
     ...base, trendScout: trend.output || null, trendSources: trend.sources,
     task: "Validate relevance and gather evidence for the strongest usable angles."
   }, { useSearch: true, maxOutputTokens: 1000 });
 
-  const fact = await runRole("fact-checker", "Fact Checker", "fact", {
+  const fact = await run("fact-checker", "Fact Checker", "fact", {
     ...base, trendScout: trend.output || null, research: research.output || null,
     sources: [...trend.sources, ...research.sources]
   }, { useSearch: true, maxOutputTokens: 900 });
@@ -99,18 +99,18 @@ export async function runMyThikanaAgentTeam(request) {
     })
   ]);
 
-  const quality = await runRole("quality-checker", "Quality Checker", "quality", {
+  const quality = await run("quality-checker", "Quality Checker", "quality", {
     brandRules: BRAND.truths, factChecks: fact.output || null,
     brandReview: brand.output || null, memes: meme.output || null, reel: reel.output || null
   }, { maxOutputTokens: 900 });
 
-  const publisher = await runRole("publisher-agent", "Publisher Agent", "publisher", {
+  const publisher = await run("publisher-agent", "Publisher Agent", "publisher", {
     qualityReview: quality.output || null,
     socialAccountStatus: request.socialAccountStatus || "UNKNOWN",
     approvalRule: "Never publish without an explicit user approval in the Android app."
   });
 
-  const growth = await runRole("growth-analyst", "Growth Analyst", "growth", {
+  const growth = await run("growth-analyst", "Growth Analyst", "growth", {
     ...base, audienceAnalysis: audience.output || null,
     performanceMetrics: base.performanceMetrics,
     contentOutcomes: { memes: meme.output || null, reel: reel.output || null }
