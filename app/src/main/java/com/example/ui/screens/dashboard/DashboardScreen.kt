@@ -317,7 +317,7 @@ private fun AgentMiniCard(agent: AgentInfo, isRunning: Boolean, hasRun: Boolean,
 }
 
 @Composable
-(
+private fun MetricTile(
     title: String,
     value: String,
     note: String,
