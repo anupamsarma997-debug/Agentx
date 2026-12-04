@@ -47,7 +47,7 @@ class GraphApiMetaPublisher(
 ) : MetaPublisher {
 
     companion object {
-        const val GRAPH_API_VERSION = "v20.0"
+        const val GRAPH_API_VERSION = "v27.0"
     }
 
     override suspend fun publishFacebookPost(
