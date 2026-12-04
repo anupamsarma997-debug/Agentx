@@ -295,10 +295,11 @@ class GeminiAndMetaIntegrationTest {
         assertNotNull(uri)
         assertEquals("https", uri?.scheme)
         assertEquals("www.facebook.com", uri?.host)
-        assertEquals("/v19.0/dialog/oauth", uri?.path)
+        assertEquals("/v27.0/dialog/oauth", uri?.path)
         assertEquals("987654321012345", uri?.getQueryParameter("client_id"))
         assertEquals("socialagent://meta-callback", uri?.getQueryParameter("redirect_uri"))
         assertTrue(uri?.getQueryParameter("scope")?.contains("pages_manage_posts") == true)
+        assertTrue(uri?.getQueryParameter("scope")?.contains("read_insights") == true)
         assertTrue(uri?.getQueryParameter("scope")?.contains("instagram_content_publish") == true)
     }
 
