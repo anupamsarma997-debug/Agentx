@@ -18,7 +18,7 @@ The Android app must include its Firebase configuration to authenticate the foun
 2. Enable Google as a sign-in provider in Firebase Authentication.
 3. Download that Android app's `google-services.json`.
 4. In the GitHub repository, open Settings → Secrets and variables → Actions → New repository secret.
-5. Name the secret `GOOGLE_SERVICES_JSON_BASE64`. Its value must be the Base64 encoding of the complete `google-services.json` file. Do not paste the JSON or API keys into chat.
+5. Easiest on mobile: name the secret `GOOGLE_SERVICES_JSON` and paste the complete JSON file contents as its value. Alternatively, use `GOOGLE_SERVICES_JSON_BASE64` with the Base64-encoded file. Do not paste the JSON or API keys into chat.
 6. Add the SHA-1/SHA-256 fingerprints for the APK signing certificate to the Android app settings in Firebase. The release workflow restores the configured debug keystore when one is present in the repository; use the matching signing certificate fingerprints.
 
 The APK workflow restores this secret to `app/google-services.json` during the build. If the secret is missing, the APK can still compile, but Google/Firebase sign-in and the authenticated ten-agent cloud run will not work. The app must show this as unavailable, not as a successful agent run.
