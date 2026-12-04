@@ -66,6 +66,10 @@ jobs:
             echo "Firebase Android configuration restored and validated."
           fi
 
+      - name: Show APK signing certificate fingerprints for Firebase
+        run: |
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+
       - name: Prepare environment configuration
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
