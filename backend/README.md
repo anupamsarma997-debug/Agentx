@@ -14,7 +14,7 @@ A Vercel Node.js serverless backend for the Android MyThikana Agent app.
 
 Set these server-side environment variables (never put them in the Android APK):
 
-- `GEMINI_API_KEY`: Google AI Studio API key.
+- `GEMINI_API_KEY`: optional server-side Google AI Studio API key. If omitted, the Android app sends its configured Gemini key to this private backend over HTTPS for the duration of a request; the backend does not persist or log it.
 - `AGENT_ALLOWED_EMAIL`: the one verified Google account allowed to use this private agent workspace.
 
 Deploy this directory as the Vercel project root. Node.js 20+ is required.
@@ -42,7 +42,7 @@ The response contains the ten agent states, source references, three meme drafts
 
 ## Persistence and daily runs
 
-The endpoint is stateless by design. The Android app persists returned drafts in its Room database and supplies a short campaign history on the next run. The app-open daily guard controls one run per India-local day. This avoids adding a paid database or exposing Meta tokens to the backend. A cloud-only cron that can keep working when the phone is off is intentionally not claimed by this first release.
+The endpoint is stateless by design. The Android app persists returned drafts in its Room database and supplies a short campaign history on the next run. The app-supplied Gemini key is passed only in an HTTPS request header and is not written to server storage or logs. The app-open daily guard controls one run per India-local day. This avoids adding a paid database or exposing Meta tokens to the backend. A cloud-only cron that can keep working when the phone is off is intentionally not claimed by this first release.
 
 ## Cost and safety
 
