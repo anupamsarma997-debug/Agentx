@@ -32,7 +32,8 @@ async function runRole(id, name, task, input, options = {}) {
   const startedAt = Date.now();
   try {
     const result = await generateAgentOutput({
-      apiKey: options.apiKey,\n      system: `${ROLE_SYSTEM[task]}\n\nBrand brief: ${JSON.stringify(BRAND)}`,
+      apiKey: options.apiKey,
+      system: `${ROLE_SYSTEM[task]}\n\nBrand brief: ${JSON.stringify(BRAND)}`,
       input,
       useSearch: Boolean(options.useSearch),
       maxOutputTokens: options.maxOutputTokens || 850
