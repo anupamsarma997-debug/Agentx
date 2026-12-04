@@ -2012,7 +2012,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (setup.isBlank() || punchline.isBlank()) continue
                 val hashtagsValue = meme.opt("hashtags")
                 val hashtags = when (hashtagsValue) {
-                    is JSONArray -> (0 until hashtagsValue.length()).mapNotNull { hashtagsValue.optString(it).takeIf(String::isNotBlank) }.joinToString(", ")
+                    is JSONArray -> (0 until hashtagsValue.length()).mapNotNull { hashtagsValue.optString(it).takeIf { it.isNotBlank() } }.joinToString(", ")
                     is String -> hashtagsValue
                     else -> ""
                 }
