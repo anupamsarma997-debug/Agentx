@@ -66,20 +66,23 @@ export async function runMyThikanaAgentTeam(request) {
       ? request.performanceMetrics : { status: "NO_DATA" }
   };
 
-  const trend = await run("trend-scout", "Trend Scout", "trend", {
-    ...base,
-    task: "Find current, source-backed trends and meme/video angles for Indian travel and accommodation discovery."
-  }, { useSearch: true, maxOutputTokens: 1000 });
+  // Stage 1: independent live discovery and research run concurrently.
+  const [trend, research] = await Promise.all([
+    run("trend-scout", "Trend Scout", "trend", {
+      ...base,
+      task: "Find current, source-backed trends and meme/video angles for Indian travel and accommodation discovery."
+    }, { useSearch: true, maxOutputTokens: 850 }),
+    run("research-agent", "Research Agent", "research", {
+      ...base,
+      task: "Research current travel/hospitality conversations and MyThikana-relevant content opportunities with dated evidence."
+    }, { useSearch: true, maxOutputTokens: 850 })
+  ]);
 
-  const research = await run("research-agent", "Research Agent", "research", {
-    ...base, trendScout: trend.output || null, trendSources: trend.sources,
-    task: "Validate relevance and gather evidence for the strongest usable angles."
-  }, { useSearch: true, maxOutputTokens: 1000 });
-
+  // Stage 2: fact checking can only use evidence returned by discovery/research.
   const fact = await run("fact-checker", "Fact Checker", "fact", {
     ...base, trendScout: trend.output || null, research: research.output || null,
     sources: [...trend.sources, ...research.sources]
-  }, { useSearch: true, maxOutputTokens: 900 });
+  }, { useSearch: true, maxOutputTokens: 750 });
 
   const creativeInput = {
     ...base, trendScout: trend.output || null, research: research.output || null,
@@ -87,34 +90,38 @@ export async function runMyThikanaAgentTeam(request) {
     instruction: "If live trend evidence is unavailable, create evergreen brand content and label it as such."
   };
 
-  const [meme, reel, brand, audience] = await Promise.all([
-    runRole("meme-creator", "Meme Creator", "memes", creativeInput, { maxOutputTokens: 1100 }),
-    runRole("reel-director", "Reel Director", "reel", creativeInput, { maxOutputTokens: 1100 }),
-    runRole("brand-guardian", "Brand Guardian", "brand", {
-      ...base, proposedMemes: null, businessRules: BRAND.truths, facts: fact.output || null
+  // Stage 3: specialist creators, brand, audience and growth workers run independently.
+  const [meme, reel, brand, audience, growth] = await Promise.all([
+    run("meme-creator", "Meme Creator", "memes", creativeInput, { maxOutputTokens: 900 }),
+    run("reel-director", "Reel Director", "reel", creativeInput, { maxOutputTokens: 900 }),
+    run("brand-guardian", "Brand Guardian", "brand", {
+      ...base, businessRules: BRAND.truths, facts: fact.output || null
     }),
-    runRole("audience-analyst", "Audience Analyst", "audience", {
+    run("audience-analyst", "Audience Analyst", "audience", {
       ...base, metrics: base.performanceMetrics,
       note: "No audience metrics means no measured audience conclusions."
+    }),
+    run("growth-analyst", "Growth Analyst", "growth", {
+      ...base, performanceMetrics: base.performanceMetrics,
+      trendResearch: research.output || null,
+      audienceMetrics: base.performanceMetrics,
+      instruction: "When metrics are NO_DATA, produce experiments to measure rather than performance conclusions."
     })
   ]);
 
-  const quality = await run("quality-checker", "Quality Checker", "quality", {
-    brandRules: BRAND.truths, factChecks: fact.output || null,
-    brandReview: brand.output || null, memes: meme.output || null, reel: reel.output || null
-  }, { maxOutputTokens: 900 });
-
-  const publisher = await run("publisher-agent", "Publisher Agent", "publisher", {
-    qualityReview: quality.output || null,
-    socialAccountStatus: request.socialAccountStatus || "UNKNOWN",
-    approvalRule: "Never publish without an explicit user approval in the Android app."
-  });
-
-  const growth = await run("growth-analyst", "Growth Analyst", "growth", {
-    ...base, audienceAnalysis: audience.output || null,
-    performanceMetrics: base.performanceMetrics,
-    contentOutcomes: { memes: meme.output || null, reel: reel.output || null }
-  });
+  // Stage 4: final quality review and the approval-gated publisher plan.
+  const [quality, publisher] = await Promise.all([
+    run("quality-checker", "Quality Checker", "quality", {
+      brandRules: BRAND.truths, factChecks: fact.output || null,
+      brandReview: brand.output || null, memes: meme.output || null, reel: reel.output || null
+    }, { maxOutputTokens: 750 }),
+    run("publisher-agent", "Publisher Agent", "publisher", {
+      qualityReview: "The Quality Checker is running in this same workflow. Never publish or schedule from the backend.",
+      proposedContent: { memes: meme.output || null, reel: reel.output || null },
+      socialAccountStatus: request.socialAccountStatus || "UNKNOWN",
+      approvalRule: "Never publish without explicit user approval in the Android app."
+    })
+  ]);
 
   const agents = [trend, research, fact, meme, reel, brand, audience, quality, publisher, growth];
   const completed = agents.filter(agent => agent.status === "COMPLETED").length;
@@ -132,7 +139,7 @@ export async function runMyThikanaAgentTeam(request) {
     qualityStatus: qualityPassed ? "PASS" : "NEEDS_REVIEW",
     agents,
     content: {
-      memes: memeItems.map((item, index) => ({
+      memes: memeItems.map(item => ({
         ...item,
         qualityStatus: qualityPassed && quality.output?.memesApproved !== false ? "REVIEW_REQUIRED" : "NEEDS_REVISION",
         sourceStatus: trend.sources.length || research.sources.length ? "RESEARCHED" : "EVERGREEN_NO_LIVE_SOURCE"
