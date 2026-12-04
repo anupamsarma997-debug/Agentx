@@ -46,6 +46,9 @@ fun AppNavHost(
                 },
                 onNavigateToReels = {
                     navController.navigate(Screen.ReelStudio.route)
+                },
+                onRunAgents = {
+                    viewModel.runAgentTeamNow()
                 }
             )
         }
