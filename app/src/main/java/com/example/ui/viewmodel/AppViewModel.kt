@@ -125,6 +125,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -1987,7 +1988,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val socialStatus = if (!pageId.isNullOrBlank()) "CONNECTED" else "NOT_CONNECTED"
             val response = agentOrchestratorClient.runTeam(
                 firebaseIdToken = idToken,
-                geminiApiKey = GeminiClient.resolveApiKey(),
+                geminiApiKey = settingsRepository.settings.first().customGeminiApiKey.trim().ifBlank { GeminiClient.resolveApiKey() },
                 language = "HINGLISH",
                 locationFocus = "India-wide, with Assam and Northeast India priority",
                 previousCampaigns = previousCampaigns,
