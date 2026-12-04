@@ -2242,6 +2242,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     else -> AppLogger.warn("MyThikanaAgent", "Reel", "Daily Reel concept was not created: $result")
                 }
 
+                if (memesCreated > 0 || reelCreated) {
+                    val completedZone = try { java.time.ZoneId.of(settings.value.timezone) }
+                        catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+                    val completedDate = java.time.LocalDate.now(completedZone).toString()
+                    getApplication<Application>().getSharedPreferences(
+                        "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+                    ).edit().putString("last_campaign_date", completedDate).apply()
+                }
                 showMessage("MyThikana daily drafts ready: $memesCreated memes, Reel: ${if (reelCreated) "ready" else "not created"}. Review before publishing.")
                 AppLogger.info("MyThikanaAgent", "DailyRun", "Created $memesCreated meme drafts; Reel created=$reelCreated. Nothing was published.")
             } catch (e: Exception) {
