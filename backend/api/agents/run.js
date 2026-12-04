@@ -24,8 +24,10 @@ export default async function handler(req, res) {
 
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const headerKey = req.headers["x-gemini-api-key"];
-    const requestGeminiKey = Array.isArray(headerKey) ? headerKey[0] : headerKey;
-    if (!process.env.GEMINI_API_KEY && (!requestGeminiKey || requestGeminiKey.length < 20 || requestGeminiKey.length > 256)) {
+    const rawGeminiKey = Array.isArray(headerKey) ? headerKey[0] : headerKey;
+    const requestGeminiKey = typeof rawGeminiKey === "string" && rawGeminiKey.length >= 20 && rawGeminiKey.length <= 256
+      ? rawGeminiKey : "";
+    if (!process.env.GEMINI_API_KEY && !requestGeminiKey) {
       return res.status(503).json({ error: "Add a valid Gemini API key in the Android app Settings before running agents." });
     }
     if (JSON.stringify(body).length > 24_000) {
