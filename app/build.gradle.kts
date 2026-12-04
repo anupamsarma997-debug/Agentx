@@ -49,7 +49,7 @@ android {
 
     val metaAppId = (envProps.getProperty("META_APP_ID") ?: System.getenv("META_APP_ID") ?: "").trim()
     buildConfigField("String", "META_APP_ID", "\"$metaAppId\"")
-    val agentBackendUrl = (envProps.getProperty("AGENT_BACKEND_URL") ?: System.getenv("AGENT_BACKEND_URL") ?: "").trim().trimEnd('/')
+    val agentBackendUrl = (envProps.getProperty("AGENT_BACKEND_URL")?.takeIf { it.isNotBlank() } ?: System.getenv("AGENT_BACKEND_URL")?.takeIf { it.isNotBlank() } ?: "https://mythikana-agent-backend.vercel.app").trim().trimEnd('/')
     buildConfigField("String", "AGENT_BACKEND_URL", "\"$agentBackendUrl\"")
 
     val rawRedirectUri = (envProps.getProperty("META_REDIRECT_URI") ?: System.getenv("META_REDIRECT_URI") ?: "").trim()
