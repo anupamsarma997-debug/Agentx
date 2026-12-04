@@ -2,13 +2,17 @@ name: Build & Release Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/mythikana-agent-foundation ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-apk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -45,6 +49,27 @@ jobs:
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Restore Firebase Android configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          else
+            echo "::warning::Firebase config secret is missing; Google sign-in will remain unavailable in this APK."
+          fi
+          if [ -s app/google-services.json ]; then
+            python3 -m json.tool app/google-services.json > /dev/null
+            echo "Firebase Android configuration restored and validated."
+          fi
+
+      - name: Show APK signing certificate fingerprints for Firebase
+        run: |
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+
       - name: Prepare environment configuration
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -67,6 +92,21 @@ jobs:
           if [ -n "$META_REDIRECT_URI" ]; then
             sed -i "s|^META_REDIRECT_URI=.*|META_REDIRECT_URI=$META_REDIRECT_URI|" .env || echo "META_REDIRECT_URI=$META_REDIRECT_URI" >> .env
           fi
+
+      - name: Set up Node.js for agent backend
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test agent backend
+        run: npm test --prefix backend
+
+      - name: Check backend JavaScript syntax
+        run: find backend -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run Unit Tests
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache
 
       - name: Build Debug APK
         run: |

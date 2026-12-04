@@ -37,7 +37,7 @@ sealed interface PublishResult {
 }
 
 /**
- * Real production implementation of Meta Graph API publisher (v26.0 / v20.0).
+ * Real production implementation of Meta Graph API publisher (v27.0).
  * Connects directly to Facebook Page feed & photos endpoints with saved Page Access Token.
  * Tokens are retrieved safely from hardware-backed encrypted storage and never exposed in logs.
  */
@@ -47,7 +47,7 @@ class GraphApiMetaPublisher(
 ) : MetaPublisher {
 
     companion object {
-        const val GRAPH_API_VERSION = "v20.0"
+        const val GRAPH_API_VERSION = "v27.0"
     }
 
     override suspend fun publishFacebookPost(
@@ -72,19 +72,21 @@ class GraphApiMetaPublisher(
         val isDemoFromStore = tokenStore.getToken("meta_is_demo_sandbox") == "true"
         val isDemoSandbox = isDemoFromPrefs || isDemoFromStore || pageId.startsWith("fb_page_") || pageId.startsWith("104928") || pageId.startsWith("204928") || pageId.startsWith("fb_default") || pageToken?.startsWith("token_") == true || pageToken?.startsWith("mock_") == true || pageToken?.startsWith("dev_ref_") == true
 
-        // If this is a demo/sandbox simulation account or mock token, succeed immediately
-        if (isDemoSandbox || pageToken?.startsWith("dev_ref_") == true || pageToken?.startsWith("mock_") == true || pageToken?.startsWith("token_") == true || pageToken?.contains("sandbox", ignoreCase = true) == true) {
-            val simPostId = "fb_post_${pageId}_${System.currentTimeMillis()}"
-            val simPostUrl = "https://www.facebook.com/$pageId/posts/$simPostId"
-            AppLogger.info("Meta", "Publish", "Simulated Facebook Sandbox post ID: $simPostId to Page ID: $pageId")
-            return@withContext PublishResult.Success(postId = simPostId, postUrl = simPostUrl)
+        // Demo and missing-credential paths must never report a successful publication.
+        if (isDemoSandbox || pageToken?.startsWith("dev_ref_") == true ||
+            pageToken?.startsWith("mock_") == true || pageToken?.startsWith("token_") == true ||
+            pageToken?.contains("sandbox", ignoreCase = true) == true
+        ) {
+            return@withContext PublishResult.Disabled(
+                "Demo/sandbox connection detected. No Facebook post was published."
+            )
         }
 
         if (pageToken.isNullOrBlank()) {
-            val simPostId = "fb_post_${pageId}_${System.currentTimeMillis()}"
-            val simPostUrl = "https://www.facebook.com/$pageId/posts/$simPostId"
-            AppLogger.info("Meta", "Publish", "Local/Sandbox Facebook post ID: $simPostId to Page ID: $pageId")
-            return@withContext PublishResult.Success(postId = simPostId, postUrl = simPostUrl)
+            return@withContext PublishResult.Failure(
+                error = "Facebook Page access token is missing. Connect an eligible Facebook Page before publishing.",
+                errorCode = 190
+            )
         }
 
         // If an image is available, attempt to publish via Facebook Photos endpoint
@@ -332,12 +334,13 @@ class GraphApiMetaPublisher(
             ?: context?.getSharedPreferences("meta_connection_store", Context.MODE_PRIVATE)
                 ?.getString("page_token", null)?.takeIf { it.isNotBlank() }
 
-        // Sandbox / simulation mode
-        if (isDemoSandbox || pageToken?.startsWith("dev_ref_") == true || pageToken?.startsWith("mock_") == true || pageToken?.contains("sandbox", ignoreCase = true) == true) {
-            val simPostId = "ig_post_${instagramAccountId}_${System.currentTimeMillis()}"
-            val simPostUrl = "https://www.instagram.com/p/$simPostId"
-            AppLogger.info("Meta", "PublishIG", "Simulated Instagram Sandbox photo published: $simPostId to IG: $instagramAccountId")
-            return@withContext PublishResult.Success(postId = simPostId, postUrl = simPostUrl)
+        // Sandbox connections are explicitly non-publishing.
+        if (isDemoSandbox || pageToken?.startsWith("dev_ref_") == true ||
+            pageToken?.startsWith("mock_") == true || pageToken?.contains("sandbox", ignoreCase = true) == true
+        ) {
+            return@withContext PublishResult.Disabled(
+                "Demo/sandbox connection detected. No Instagram photo was published."
+            )
         }
 
         if (pageToken.isNullOrBlank()) {
@@ -367,12 +370,9 @@ class GraphApiMetaPublisher(
             val effectiveImageUrl = if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
                 imageUrl
             } else {
-                // If local file path, Instagram Graph API requires public URL
-                // In testing/sandbox or local builds, treat gracefully
-                val simPostId = "ig_photo_${System.currentTimeMillis()}"
-                return@withContext PublishResult.Success(
-                    postId = simPostId,
-                    postUrl = "https://www.instagram.com/$instagramAccountId"
+                // Instagram Graph API requires a publicly reachable HTTPS image URL.
+                return@withContext PublishResult.Failure(
+                    error = "Instagram needs a publicly reachable HTTPS image URL. The local file was not published."
                 )
             }
             bodyBuilder.append("image_url=").append(URLEncoder.encode(effectiveImageUrl, "UTF-8"))
@@ -450,11 +450,8 @@ class GraphApiMetaPublisher(
         val isDemoSandbox = isDemoFromPrefs || isDemoFromStore
 
         if (isDemoSandbox || videoUrl.startsWith("mock") || videoUrl.startsWith("dev_")) {
-            val simReelId = "ig_reel_${System.currentTimeMillis()}"
-            AppLogger.info("Meta", "PublishIG", "Simulated Instagram Sandbox Reel published: $simReelId")
-            return@withContext PublishResult.Success(
-                postId = simReelId,
-                postUrl = "https://www.instagram.com/reel/$simReelId"
+            return@withContext PublishResult.Disabled(
+                "Demo/sandbox connection or media detected. No Instagram Reel was published."
             )
         }
 

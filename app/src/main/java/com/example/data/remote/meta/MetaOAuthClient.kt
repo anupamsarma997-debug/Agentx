@@ -25,6 +25,7 @@ import java.net.URLEncoder
  * 3. Required permissions requested:
  *    - pages_show_list
  *    - pages_read_engagement
+ *    - read_insights
  *    - pages_manage_posts
  *    - instagram_basic
  *    - instagram_content_publish
@@ -37,6 +38,7 @@ data class MetaOAuthConfig(
     val requiredScopes: List<String> = listOf(
         "pages_show_list",
         "pages_read_engagement",
+        "read_insights",
         "pages_manage_posts",
         "instagram_basic",
         "instagram_content_publish"
@@ -120,7 +122,7 @@ class MetaOAuthClient(
     private var activeStateNonce: String? = null
 
     companion object {
-        const val OAUTH_DIALOG_URL = "https://www.facebook.com/v19.0/dialog/oauth"
+        const val OAUTH_DIALOG_URL = "https://www.facebook.com/v27.0/dialog/oauth"
         const val TOKEN_KEY_PAGE_ACCESS = "meta_page_access_token"
         const val TOKEN_KEY_USER_ACCESS = "meta_user_access_token"
     }

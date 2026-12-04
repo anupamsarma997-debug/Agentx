@@ -286,7 +286,7 @@ fun ContentQueueScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "CONTENT QUEUE",
+                    text = "CONTENT LIBRARY",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

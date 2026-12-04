@@ -52,6 +52,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import android.content.Intent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -109,6 +113,8 @@ fun MemePreviewDialog(
     onExportImage: ((PostImageSize) -> Unit)? = null,
     onPublishFacebook: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var isEditing by remember { mutableStateOf(false) }
     var selectedMemeSize by remember { mutableStateOf(PostImageSize.SQUARE) }
     var editedSetup by remember(meme) { mutableStateOf(meme.setupText) }
@@ -346,6 +352,32 @@ fun MemePreviewDialog(
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Generate ${selectedMemeSize.displayName} Image Card")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val text = listOf(meme.topic, meme.setupText, meme.punchlineText, meme.caption, meme.hashtags)
+                                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                            clipboard.setText(AnnotatedString(text))
+                        },
+                        modifier = Modifier.weight(1f).testTag("btn_copy_meme_text")
+                    ) { Text("Copy meme text") }
+                    OutlinedButton(
+                        onClick = {
+                            val text = listOf(meme.topic, meme.setupText, meme.punchlineText, meme.caption, meme.hashtags)
+                                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(send, "Share MyThikana meme"))
+                        },
+                        modifier = Modifier.weight(1f).testTag("btn_share_meme_text")
+                    ) { Text("Share manually") }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))

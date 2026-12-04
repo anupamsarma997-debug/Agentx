@@ -1,6 +1,10 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.graphics.Bitmap
 import java.io.File
 import java.util.UUID
@@ -29,6 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.withContext
 import com.example.data.model.content.ContentLength
 import com.example.data.model.content.ContentPlatform
@@ -43,6 +49,8 @@ import com.example.data.model.opportunity.OpportunityRegion
 import com.example.data.model.opportunity.SourceTier
 import com.example.data.model.opportunity.VerificationStatus
 import com.example.data.remote.ai.GeminiClient
+import com.example.data.remote.agents.AgentOrchestratorClient
+import com.example.data.remote.meta.MetaInsightsClient
 import com.example.data.remote.meta.MetaOAuthConfig
 import com.example.data.remote.meta.MetaOAuthClient
 import com.example.data.remote.meta.MetaOAuthResult
@@ -117,6 +125,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -216,6 +225,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val authManager = FirebaseAuthManager(application.applicationContext)
     val authState: StateFlow<AuthState> = authManager.authState
     val currentUser: StateFlow<AuthUser?> = authManager.currentUser
+
+    // Secure cloud agent orchestration and first-party Meta audience metrics.
+    val agentOrchestratorClient = AgentOrchestratorClient()
+    val metaInsightsClient = MetaInsightsClient(tokenStore)
 
     // Diagnostic In-App Logs Flow
     val appLogs: StateFlow<List<AppLogEntity>> = database.appLogDao().getRecentLogs(150)
@@ -1924,19 +1937,334 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Manually runs the real ten-stage cloud workflow. This never publishes content.
+     * Each generated item is saved as a review-required draft.
+     */
+    fun runAgentTeamNow() {
+        if (_isAgentWorkflowRunning.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            executeCloudAgentTeam()
+        }
+    }
+
+    private suspend fun executeCloudAgentTeam(isDailyRun: Boolean = false) {
+        if (!agentOrchestratorClient.isConfigured) {
+            _agentRunStatus.value = "Cloud backend URL missing. Configure AGENT_BACKEND_URL; local drafts are not ten-agent runs."
+            withContext(Dispatchers.Main) {
+                showMessage("Agent backend abhi configure nahi hai. Secure backend deploy hone ke baad 10 agents run honge.")
+            }
+            return
+        }
+        if (_isAgentWorkflowRunning.value) return
+        _isAgentWorkflowRunning.value = true
+        _agentRunStatus.value = "Starting ten specialist agents…"
+        try {
+            val idToken = authManager.getIdToken()
+                ?: throw IllegalStateException("Google/Firebase sign-in required for the private agent backend.")
+
+            val pageId = metaConnectionRepository.connectionState.value.facebookPage?.pageId
+            val metrics = if (!pageId.isNullOrBlank()) {
+                metaInsightsClient.fetchLastSevenDays(pageId)
+            } else {
+                JSONObject().apply {
+                    put("status", "NO_DATA")
+                    put("reason", "No connected Facebook Page.")
+                    put("metrics", JSONObject())
+                }
+            }
+
+            val previousCampaigns = contentDao.getAllContentSync()
+                .take(8)
+                .map { item ->
+                    JSONObject().apply {
+                        put("title", item.title.take(180))
+                        put("body", item.body.take(350))
+                        put("createdAt", item.createdAt)
+                        put("status", item.generationStatus)
+                    }
+                }
+
+            val socialStatus = if (!pageId.isNullOrBlank()) "CONNECTED" else "NOT_CONNECTED"
+            val response = agentOrchestratorClient.runTeam(
+                firebaseIdToken = idToken,
+                geminiApiKey = settingsRepository.settings.first().customGeminiApiKey.trim().ifBlank { GeminiClient.resolveApiKey() },
+                language = "HINGLISH",
+                locationFocus = "India-wide, with Assam and Northeast India priority",
+                previousCampaigns = previousCampaigns,
+                performanceMetrics = metrics,
+                socialAccountStatus = socialStatus
+            )
+
+            val agents = response.optJSONArray("agents") ?: JSONArray()
+            val completed = response.optInt("completedAgentCount", 0)
+            val total = response.optInt("agentCount", 10)
+            val qualityStatus = response.optString("qualityStatus", "NEEDS_REVIEW")
+            var savedCount = 0
+
+            val content = response.optJSONObject("content")
+            val memes = content?.optJSONArray("memes") ?: JSONArray()
+            for (index in 0 until memes.length()) {
+                val meme = memes.optJSONObject(index) ?: continue
+                val title = meme.optString("title").ifBlank { "MyThikana daily meme" }
+                val setup = meme.optString("setup")
+                val punchline = meme.optString("punchline")
+                if (setup.isBlank() || punchline.isBlank()) continue
+                val hashtagsValue = meme.opt("hashtags")
+                val hashtags = when (hashtagsValue) {
+                    is JSONArray -> (0 until hashtagsValue.length()).mapNotNull { hashtagsValue.optString(it).takeIf { it.isNotBlank() } }.joinToString(", ")
+                    is String -> hashtagsValue
+                    else -> ""
+                }
+                val now = System.currentTimeMillis()
+                contentDao.insertContent(
+                    ContentEntity(
+                        id = "agent_meme_${UUID.randomUUID()}",
+                        sourceOpportunityId = "agent_run_${response.optString("runId")}",
+                        contentType = ContentType.MEME_POST.name,
+                        platform = ContentPlatform.BOTH.name,
+                        title = title.take(180),
+                        body = "$setup\n\n$punchline".take(5000),
+                        caption = meme.optString("caption").take(2000),
+                        hashtags = hashtags.take(1000),
+                        sourceUrl = "https://mythikana.vercel.app/",
+                        sourceName = "MyThikana 10-Agent Workflow",
+                        createdAt = now,
+                        updatedAt = now,
+                        generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                        verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                        aiModel = "Gemini 2.5 Flash · 10-agent workflow",
+                        errorMessage = if (qualityStatus == "PASS") null else "Quality Checker requested revision. Review carefully before approval."
+                    )
+                )
+                savedCount++
+            }
+
+            val reel = content?.optJSONObject("reel")
+            if (reel != null) {
+                val voiceover = reel.optString("voiceover")
+                val title = reel.optString("title").ifBlank { "MyThikana Reel concept" }
+                if (voiceover.isNotBlank()) {
+                    val hashtagValue = reel.opt("hashtags")
+                    val hashtags = when (hashtagValue) {
+                        is JSONArray -> (0 until hashtagValue.length()).mapNotNull { hashtagValue.optString(it).takeIf(String::isNotBlank) }.joinToString(", ")
+                        is String -> hashtagValue
+                        else -> ""
+                    }
+                    val scenes = reel.optJSONArray("scenes")?.let { array ->
+                        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let { scene ->
+                            "${scene.optString("durationSeconds")}s — ${scene.optString("visual")} | ${scene.optString("onScreenText")}"
+                        } }.joinToString("\n")
+                    }.orEmpty()
+                    val now = System.currentTimeMillis()
+                    contentDao.insertContent(
+                        ContentEntity(
+                            id = "agent_reel_${UUID.randomUUID()}",
+                            sourceOpportunityId = "agent_run_${response.optString("runId")}",
+                            contentType = ContentType.GENERAL_INFORMATION.name,
+                            platform = ContentPlatform.BOTH.name,
+                            title = "Reel Script: $title".take(180),
+                            body = "$voiceover\n\nSCENES\n$scenes".take(5000),
+                            caption = reel.optString("caption").take(2000),
+                            hashtags = hashtags.take(1000),
+                            sourceUrl = "https://mythikana.vercel.app/",
+                            sourceName = "MyThikana 10-Agent Workflow",
+                            createdAt = now,
+                            updatedAt = now,
+                            generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                            verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                            aiModel = "Gemini 2.5 Flash · 10-agent workflow",
+                            errorMessage = if (qualityStatus == "PASS") null else "Quality Checker requested revision. Review carefully before approval."
+                        )
+                    )
+                    savedCount++
+                }
+            }
+
+            val workflow = response.optString("workflowStatus", "PARTIAL")
+            val publisher = response.optJSONObject("publication")
+            _agentRunStatus.value = "$workflow • $completed/$total agents completed • $savedCount drafts saved • Publishing waits for your approval"
+            _lastAgentRunSummary.value = "Quality: $qualityStatus | Publisher: ${publisher?.optString("status") ?: "WAITING_FOR_USER_APPROVAL"}"
+            withContext(Dispatchers.Main) {
+                showMessage("10-agent workflow finished: $completed/$total agents, $savedCount drafts saved. Public posting nahi hua.")
+            }
+            if (isDailyRun) {
+                val zone = try { java.time.ZoneId.of(settings.value.timezone) }
+                    catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+                val today = java.time.LocalDate.now(zone).toString()
+                getApplication<Application>().getSharedPreferences(
+                    "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+                ).edit().putString("last_campaign_date", today).apply()
+            }
+            AppLogger.info("MyThikanaAgents", "WorkflowComplete", "Workflow $workflow; $completed/$total agents; $savedCount review drafts.")
+        } catch (e: Exception) {
+            _agentRunStatus.value = "Agent run failed: ${e.localizedMessage ?: "check sign-in and backend settings"}"
+            AppLogger.error("MyThikanaAgents", "WorkflowFailed", "Ten-agent workflow failed", e)
+            withContext(Dispatchers.Main) {
+                showMessage("Agent workflow failed: ${e.localizedMessage ?: "Please retry."}")
+            }
+        } finally {
+            _isAgentWorkflowRunning.value = false
+        }
+    }
+
     fun getWindowStatus(): WindowStatus {
         return automationManager.getWindowStatusDescription(settings.value)
     }
 
+    private val _isAgentWorkflowRunning = MutableStateFlow(false)
+    val isAgentWorkflowRunning: StateFlow<Boolean> = _isAgentWorkflowRunning.asStateFlow()
+
+    private val _agentRunStatus = MutableStateFlow(
+        if (agentOrchestratorClient.isConfigured) "Cloud agent backend configured; waiting for a run."
+        else "Cloud agent backend not configured. Local draft fallback only."
+    )
+    val agentRunStatus: StateFlow<String> = _agentRunStatus.asStateFlow()
+
+    private val _lastAgentRunSummary = MutableStateFlow<String?>(null)
+    val lastAgentRunSummary: StateFlow<String?> = _lastAgentRunSummary.asStateFlow()
+
     private val _isAutomationRunning = MutableStateFlow(false)
     val isAutomationRunning: StateFlow<Boolean> = _isAutomationRunning.asStateFlow()
+
+    // MyThikana brand campaign: one idempotent draft run per India-local calendar day.
+    private var myThikanaDailyCampaignJob: Job? = null
+
+    fun onAppOpened() {
+        if (!settings.value.automationEnabled) return
+        if (myThikanaDailyCampaignJob?.isActive == true) return
+
+        val zone = try { java.time.ZoneId.of(settings.value.timezone) }
+            catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+        val today = java.time.LocalDate.now(zone).toString()
+        val prefs = getApplication<Application>().getSharedPreferences(
+            "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+        )
+        if (prefs.getString("last_campaign_date", "") == today) return
+
+        if (agentOrchestratorClient.isConfigured) {
+            myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
+                executeCloudAgentTeam(isDailyRun = true)
+            }
+            return
+        }
+
+        myThikanaDailyCampaignJob = viewModelScope.launch(Dispatchers.IO) {
+            var memesCreated = 0
+            var reelCreated = false
+            try {
+                val brandUrl = "https://mythikana.vercel.app/"
+                val creativeTopics = listOf(
+                    Triple(
+                        "Guest searching for a clean room",
+                        "A traveller wants to discover hotels, homestays or rooms in India and contact the property owner directly. Create an original, friendly Hinglish joke. Do not invent prices, availability, reviews or guarantees.",
+                        com.example.data.model.meme.MemeFormat.TOP_BOTTOM
+                    ),
+                    Triple(
+                        "Property owner wants more direct enquiries",
+                        "A hotel or homestay owner wants travellers to discover the property and contact them directly. Explain MyThikana's discovery idea without promising bookings, rankings or income.",
+                        com.example.data.model.meme.MemeFormat.CHAT_STYLE
+                    ),
+                    Triple(
+                        "Last-minute travel room search",
+                        "A relatable travel moment: friends plan a trip, then remember they need a place to stay. MyThikana helps discover accommodation and contact owners directly. No false availability or price claims.",
+                        com.example.data.model.meme.MemeFormat.EXPECTATION_REALITY
+                    )
+                )
+
+                for ((topicTitle, contextText, format) in creativeTopics) {
+                    val topic = com.example.data.model.meme.MemeTopic(
+                        topic = topicTitle,
+                        context = contextText,
+                        category = "TRAVEL_AND_HOSPITALITY",
+                        region = "INDIA",
+                        sourceName = "MyThikana brand creative brief (not a live trend source)",
+                        sourceUrl = brandUrl,
+                        verificationStatus = VerificationStatus.NEEDS_REVIEW.name
+                    )
+                    when (val outcome = memeRepository.generateAndSaveMeme(topic, format)) {
+                        is com.example.domain.engine.MemeGenerationOutcome.Success -> {
+                            val draft = outcome.draft
+                            val banner = try {
+                                postImageGenerator.generateMemeBanner(
+                                    memeId = draft.id,
+                                    topic = draft.topic,
+                                    setup = draft.setupText,
+                                    punchline = draft.punchlineText,
+                                    formatName = draft.memeFormat.displayName,
+                                    size = PostImageSize.SQUARE
+                                )
+                            } catch (_: Exception) { null }
+
+                            contentDao.insertContent(
+                                ContentEntity(
+                                    id = draft.id,
+                                    sourceOpportunityId = draft.sourceOpportunityId ?: draft.id,
+                                    contentType = ContentType.MEME_POST.name,
+                                    platform = ContentPlatform.BOTH.name,
+                                    title = "MyThikana Meme: ${draft.topic}",
+                                    body = "${draft.setupText}\n\n${draft.punchlineText}",
+                                    caption = draft.caption,
+                                    hashtags = draft.hashtags.joinToString(", "),
+                                    sourceUrl = brandUrl,
+                                    sourceName = "MyThikana",
+                                    createdAt = draft.createdAt,
+                                    updatedAt = draft.updatedAt,
+                                    generationStatus = GenerationStatus.REVIEW_REQUIRED.name,
+                                    verificationStatus = VerificationStatus.NEEDS_REVIEW.name,
+                                    aiModel = "Gemini",
+                                    imageUrl = banner
+                                )
+                            )
+                            memesCreated++
+                        }
+                        else -> AppLogger.warn("MyThikanaAgent", "Meme", "Daily meme draft was not created: $outcome")
+                    }
+                }
+
+                val reelTopic = com.example.data.model.reel.ReelTopic(
+                    topic = "MyThikana: discover a stay, contact the owner directly",
+                    context = "Create a 30-second original promotional Reel concept in Hinglish for MyThikana, an India-wide accommodation discovery platform for hotels, homestays, cottages, hostels, PGs and monthly rooms. Explain discovery and direct owner contact. Do not claim a booking is completed, do not invent availability, prices, ratings, savings or viral trend status. End with a clear call to explore the website.",
+                    category = "TRAVEL_AND_HOSPITALITY",
+                    region = "INDIA",
+                    sourceName = "MyThikana brand creative brief (not a live trend source)",
+                    sourceUrl = brandUrl,
+                    verificationStatus = VerificationStatus.NEEDS_REVIEW.name
+                )
+                when (val result = reelRepository.generateReel(
+                    topic = reelTopic,
+                    reelType = com.example.data.model.reel.ReelType.MEME_REEL,
+                    durationSeconds = 30,
+                    language = ReelLanguage.HINGLISH,
+                    settings = settings.value
+                )) {
+                    is ReelGenerationOutcome.Success -> reelCreated = true
+                    else -> AppLogger.warn("MyThikanaAgent", "Reel", "Daily Reel concept was not created: $result")
+                }
+
+                if (memesCreated > 0 || reelCreated) {
+                    val completedZone = try { java.time.ZoneId.of(settings.value.timezone) }
+                        catch (_: Exception) { java.time.ZoneId.of("Asia/Kolkata") }
+                    val completedDate = java.time.LocalDate.now(completedZone).toString()
+                    getApplication<Application>().getSharedPreferences(
+                        "mythikana_daily_agent", android.content.Context.MODE_PRIVATE
+                    ).edit().putString("last_campaign_date", completedDate).apply()
+                }
+                showMessage("MyThikana daily drafts ready: $memesCreated memes, Reel: ${if (reelCreated) "ready" else "not created"}. Review before publishing.")
+                AppLogger.info("MyThikanaAgent", "DailyRun", "Created $memesCreated meme drafts; Reel created=$reelCreated. Nothing was published.")
+            } catch (e: Exception) {
+                AppLogger.error("MyThikanaAgent", "DailyRun", "Daily creative run failed: ${e.localizedMessage}", e)
+            }
+        }
+    }
 
     private var automationJob: Job? = null
 
     /**
-     * Continuous background automation worker.
-     * Periodically monitors automation window, auto-restores Meta connection,
-     * and triggers automatic generation & publication to Facebook Page without manual intervention.
+     * In-process scheduler while the app process is alive.
+     * It may generate opportunity drafts during the configured window.
+     * It does not publish; public publishing requires an explicitly approved draft
+     * and a separate user-invoked publishing action.
      */
     fun startAutomationScheduler() {
         if (automationJob?.isActive == true) return
@@ -2040,7 +2368,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     hashtags = outcome.result.hashtags.joinToString(", "),
                                     sourceUrl = outcome.result.sourceUrl,
                                     sourceName = outcome.result.sourceName,
-                                    generationStatus = GenerationStatus.APPROVED.name,
+                                    generationStatus = GenerationStatus.GENERATED.name,
                                     isSourceVerified = true,
                                     imageUrl = postBanner
                                 )
@@ -2058,20 +2386,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 // 2. Publish approved & pending posts to Facebook Page and Instagram
-                val pendingPosts = contentDao.getAllContentSync()
-                    .filter {
-                        it.facebookPostId.isNullOrBlank() &&
-                            (it.generationStatus == GenerationStatus.APPROVED.name || it.generationStatus == GenerationStatus.NEEDS_REVIEW.name)
-                    }
-                    .take(settings.value.dailyPostTarget.coerceAtLeast(3))
-
-                // Ensure Facebook Page connection is active
-                if (!metaConnection.value.isFacebookConnected && metaConnectionRepository.hasSavedConnection()) {
-                    metaConnectionRepository.restoreSavedConnection()
-                }
-                if (!metaConnection.value.isFacebookConnected) {
-                    connectDirectFacebookPage()
-                }
+                // This automation method is draft-generation only. Public publishing is handled
+                // exclusively by the explicit, human-invoked publish action below.
+                val pendingPosts = emptyList<ContentEntity>()
 
                 val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
 
@@ -2141,7 +2458,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
             val pendingPosts = contentDao.getAllContentSync()
-                .filter { it.facebookPostId.isNullOrBlank() }
+                .filter {
+                    it.facebookPostId.isNullOrBlank() &&
+                        it.generationStatus == GenerationStatus.APPROVED.name
+                }
             if (pendingPosts.isEmpty()) {
                 // If no posts in queue, run automation job to generate and post!
                 showMessage("No pending posts found. Starting automation job to generate and post...")
@@ -2398,7 +2718,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 size = size
             )
             if (path != null) {
-                showMessage("${size.displayName} meme image created successfully!")
+                val savedToGallery = saveGeneratedImageToGallery(path)
+                showMessage(
+                    if (savedToGallery) "${size.displayName} meme image saved to Gallery → Pictures → MyThikana."
+                    else "${size.displayName} meme image created in app storage. Gallery save was unavailable."
+                )
                 onResult(path)
             } else {
                 showMessage("Failed to generate meme image.")
@@ -2406,6 +2730,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+
+    private suspend fun saveGeneratedImageToGallery(imagePath: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
+            val source = File(imagePath.removePrefix("file://"))
+            if (!source.exists()) return@withContext false
+            val extension = source.extension.lowercase().takeIf { it in setOf("jpg", "jpeg", "png", "webp") } ?: "png"
+            val mimeType = when (extension) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                else -> "image/png"
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "mythikana_meme_${System.currentTimeMillis()}.$extension")
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MyThikana")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = getApplication<Application>().contentResolver
+            val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@withContext false
+            try {
+                resolver.openOutputStream(destination)?.use { output ->
+                    source.inputStream().use { it.copyTo(output) }
+                } ?: throw IllegalStateException("Gallery output stream unavailable")
+                resolver.update(destination, ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }, null, null)
+                true
+            } catch (_: Exception) {
+                resolver.delete(destination, null, null)
+                false
+            }
+        }
 
     fun dismissValidationDialog() {
         _activeValidationResult.value = null
@@ -2443,9 +2802,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 connectDirectFacebookPage()
             }
 
-            // Auto-approve draft if publishing directly
+            // Strict human approval gate: publisher agent cannot approve its own draft.
             if (item.generationStatusEnum != GenerationStatus.APPROVED) {
-                contentDao.updateStatus(item.id, GenerationStatus.APPROVED.name)
+                val approvalMessage = "Pehle Content Library mein is draft ko approve karein. Publisher Agent khud approval nahi de sakta."
+                showMessage(approvalMessage)
+                onComplete(false, approvalMessage)
+                return@launch
             }
 
             val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)

@@ -13,6 +13,7 @@ import com.example.ui.screens.generator.GeneratorScreen
 import com.example.ui.screens.opportunities.OpportunitiesScreen
 import com.example.ui.screens.opportunities.OpportunityDetailScreen
 import com.example.ui.screens.queue.ContentPreviewScreen
+import com.example.ui.screens.reel.ReelStudioScreen
 import com.example.ui.screens.queue.ContentQueueScreen
 import com.example.ui.screens.settings.LogsScreen
 import com.example.ui.screens.settings.MetaConnectionScreen
@@ -42,6 +43,12 @@ fun AppNavHost(
                 },
                 onNavigateToQueue = {
                     navController.navigate(Screen.ContentQueue.route)
+                },
+                onNavigateToReels = {
+                    navController.navigate(Screen.ReelStudio.route)
+                },
+                onRunAgents = {
+                    viewModel.runAgentTeamNow()
                 }
             )
         }
@@ -100,6 +107,9 @@ fun AppNavHost(
                     navController.navigate(Screen.ContentQueue.route)
                 }
             )
+        }
+        composable(route = Screen.ReelStudio.route) {
+            ReelStudioScreen()
         }
         composable(route = Screen.Chat.route) {
             ChatScreen(

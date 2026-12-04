@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -26,6 +27,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -59,6 +62,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         appViewModel.refreshMetaConnection()
+        // Start the idempotent daily MyThikana draft run when the user opens the app.
+        appViewModel.onAppOpened()
     }
 
     private fun handleIncomingOAuthIntent(intent: Intent?) {
@@ -110,7 +115,9 @@ fun SocialAgentApp(
         bottomBar = {
             NavigationBar(
                 modifier = Modifier.testTag("main_bottom_nav"),
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = Color.White,
+                contentColor = Color(0xFF17152B),
+                tonalElevation = 5.dp
             ) {
                 Screen.bottomNavItems.forEach { screen ->
                     val isSelected = currentRoute == screen.route
@@ -141,6 +148,13 @@ fun SocialAgentApp(
                                 softWrap = false
                             )
                         },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF7657E8),
+                            selectedTextColor = Color(0xFF7657E8),
+                            indicatorColor = Color(0xFFECE7FF),
+                            unselectedIconColor = Color(0xFF858197),
+                            unselectedTextColor = Color(0xFF858197)
+                        ),
                         modifier = Modifier.testTag("nav_item_${screen.route}")
                     )
                 }

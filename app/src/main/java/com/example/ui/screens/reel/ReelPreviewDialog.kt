@@ -52,6 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import android.content.Intent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +75,8 @@ fun ReelPreviewDialog(
     onSaveEdit: (id: String, hook: String, caption: String, voiceover: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var isEditing by remember { mutableStateOf(false) }
     var editHook by remember { mutableStateOf(reel.hook) }
     var editCaption by remember { mutableStateOf(reel.caption) }
@@ -282,6 +288,38 @@ fun ReelPreviewDialog(
                             }
                         }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val sceneText = scenes.joinToString("\\n") { scene ->
+                                "Scene ${scene.sceneNumber}: ${scene.visualDescription} | ${scene.onScreenText} | ${scene.voiceoverText}"
+                            }
+                            val text = listOf(reel.title, reel.hook, sceneText, reel.voiceover, reel.caption, reel.getHashtagList().joinToString(" ") { "#$it" })
+                                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                            clipboard.setText(AnnotatedString(text))
+                        },
+                        modifier = Modifier.weight(1f).testTag("btn_copy_reel_script")
+                    ) { Text("Copy Reel script") }
+                    OutlinedButton(
+                        onClick = {
+                            val sceneText = scenes.joinToString("\\n") { scene ->
+                                "Scene ${scene.sceneNumber}: ${scene.visualDescription} | ${scene.onScreenText} | ${scene.voiceoverText}"
+                            }
+                            val text = listOf(reel.title, reel.hook, sceneText, reel.voiceover, reel.caption, reel.getHashtagList().joinToString(" ") { "#$it" })
+                                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(send, "Share MyThikana Reel script"))
+                        },
+                        modifier = Modifier.weight(1f).testTag("btn_share_reel_script")
+                    ) { Text("Share manually") }
                 }
 
                 // CAPTION & HASHTAGS

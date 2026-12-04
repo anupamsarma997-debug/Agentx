@@ -112,7 +112,19 @@ class MemeEngine(
         val isHackathonContext = topicLower.contains("hackathon") || topicLower.contains("sih") ||
             topicLower.contains("coding") || topicLower.contains("tech") || topicLower.contains("হেকাথন")
 
+        val isMyThikanaCampaign = topic.sourceName.contains("MyThikana", ignoreCase = true) ||
+            topic.context.contains("MyThikana", ignoreCase = true) ||
+            topic.context.contains("homestay", ignoreCase = true)
+
         val tuple = when {
+            isMyThikanaCampaign -> {
+                MemeTuple(
+                    setup = "Trip plan final: sab ready, bas stay kahan milega?",
+                    punchline = "Friend: \"MyThikana kholo, hotels aur homestays discover karo—owner se direct baat karo!\" 🧳",
+                    caption = "Travel planning mein stay dhoondhna bhi easy rakho. MyThikana par accommodation discover karo aur property owner se directly contact karo. Availability owner se confirm karein. #MyThikana #TravelIndia #HomestayIndia",
+                    hashtags = listOf("#MyThikana", "#TravelIndia", "#HomestayIndia", "#HotelSearch", "#AssamTravel")
+                )
+            }
             isAssamContext || format == MemeFormat.ASSAM_RELATABLE -> {
                 MemeTuple(
                     setup = "গুৱাহাটীৰ জিএছ ৰোডৰ জাঁম বনাম সন্ধিয়াৰ বৰষুণৰ পিছৰ ৰঙা চাহ",
@@ -197,7 +209,7 @@ class MemeEngine(
             contentHash = contentHash,
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis(),
-            rawJson = "{}"
+            rawJson = """{"generation_mode":"local_fallback"}"""
         )
     }
 

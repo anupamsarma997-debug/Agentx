@@ -36,13 +36,13 @@ import java.net.UnknownHostException
  * or Firebase AI with App Check to eliminate key exposure risks in distributed APKs.
  */
 open class GeminiClient(
-    private val modelName: String = "gemini-2.5-flash",
+    private val modelName: String = "gemini-3.8-flash",
     private val apiKeyProvider: () -> String = { resolveApiKey() }
 ) {
 
     companion object {
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-        val FALLBACK_MODELS = listOf("gemini-2.5-flash", "gemini-1.5-flash")
+        val FALLBACK_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
 
         @Volatile
         var customApiKey: String? = null
@@ -90,7 +90,7 @@ open class GeminiClient(
                 return@withContext Pair(false, "API key is not configured or blank.")
             }
             try {
-                val testUrl = "$BASE_URL/gemini-2.5-flash:generateContent?key=$key"
+                val testUrl = "$BASE_URL/gemini-3.8-flash:generateContent?key=$key"
                 val payload = JSONObject().apply {
                     put("contents", JSONArray().put(JSONObject().apply {
                         put("parts", JSONArray().put(JSONObject().put("text", "Ping")))
@@ -106,7 +106,7 @@ open class GeminiClient(
                 OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
                 val code = conn.responseCode
                 if (code in 200..299) {
-                    Pair(true, "Connected successfully to Google Gemini 2.5 Flash!")
+                    Pair(true, "Connected successfully to Google Gemini 3.8 Flash!")
                 } else {
                     val errStream = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                     val errMsg = when {
