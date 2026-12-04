@@ -72,8 +72,6 @@ fun DashboardScreen(
     val reviewCount by viewModel.reviewRequiredCount.collectAsState()
     val approvedCount by viewModel.approvedContentCount.collectAsState()
     val failedCount by viewModel.failedContentCount.collectAsState()
-    val memeCount by viewModel.memeCount.collectAsState()
-    val reelCount by viewModel.reelCount.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
     val isAgentWorkflowRunning by viewModel.isAgentWorkflowRunning.collectAsState()
     val agentRunStatus by viewModel.agentRunStatus.collectAsState()
@@ -209,10 +207,10 @@ fun DashboardScreen(
         )
         AgentCardRow(
             AgentInfo("Fact Checker", "Claim verification", Icons.Default.Shield, "Evidence cross-check"),
-            AgentInfo("Meme Creator", "Brand meme drafts", Icons.Default.Palette, "$memeCount saved")
+            AgentInfo("Meme Creator", "Brand meme drafts", Icons.Default.Palette, "Drafts to Library")
         )
         AgentCardRow(
-            AgentInfo("Reel Director", "Reel scripts & edits", Icons.Default.Movie, "$reelCount saved"),
+            AgentInfo("Reel Director", "Reel scripts & edits", Icons.Default.Movie, "Scripts to Library"),
             AgentInfo("Brand Guardian", "Brand truth rules", Icons.Default.CheckCircle, "Rules enabled")
         )
         AgentCardRow(
