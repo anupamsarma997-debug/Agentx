@@ -143,12 +143,16 @@ impossible to ignore.", color = Color.White, fontSize = 25.sp, lineHeight = 31.s
         }
 
         SectionHeading("YOUR SPECIALIST TEAM", "Agent roles and current readiness")
-        AgentRow("Trend Scout", "Finds current topics and references", Icons.Default.Search, "Needs live source")
-        AgentRow("Fact Checker", "Checks claims before content is approved", Icons.Default.Shield, "Review gate")
-        AgentRow("Meme Creator", "Creates MyThikana-first meme drafts", Icons.Default.Palette, "$memeCount saved")
-        AgentRow("Reel Director", "Plans scenes and assembles phone footage", Icons.Default.Movie, "$reelCount saved")
-        AgentRow("Brand Guardian", "Keeps copy aligned with direct-owner-contact model", Icons.Default.CheckCircle, "Rules enabled")
-        AgentRow("Growth Analyst", "Learns from connected platform performance", Icons.Default.QueryStats, "Needs analytics")
+        AgentRow("1. Trend Scout", "Finds current topics and references", Icons.Default.Search, "Needs live source")
+        AgentRow("2. Research Agent", "Collects source-backed facts and trend context", Icons.Default.AutoAwesome, "Needs live research API")
+        AgentRow("3. Fact Checker", "Checks claims before content is approved", Icons.Default.Shield, "Review gate")
+        AgentRow("4. Meme Creator", "Creates MyThikana-first meme drafts", Icons.Default.Palette, "$memeCount saved")
+        AgentRow("5. Reel Director", "Plans scenes and assembles phone footage", Icons.Default.Movie, "$reelCount saved")
+        AgentRow("6. Brand Guardian", "Keeps copy aligned with direct-owner-contact model", Icons.Default.CheckCircle, "Rules enabled")
+        AgentRow("7. Audience Analyst", "Studies audience response and content fit", Icons.Default.QueryStats, "Needs platform data")
+        AgentRow("8. Quality Checker", "Reviews clarity, originality and policy before approval", Icons.Default.CheckCircle, "Pre-publish review")
+        AgentRow("9. Publisher Agent", "Publishes only after your approval and valid API access", Icons.Default.Share, "Approval + API required")
+        AgentRow("10. Growth Analyst", "Learns from connected platform performance", Icons.Default.QueryStats, "Needs analytics")
 
         SectionHeading("CONTENT WORKSPACE", "Create, inspect and export")
         WorkspaceAction("Content Library", "Preview, copy, download and manually share drafts", Icons.Default.Share, onNavigateToQueue)
