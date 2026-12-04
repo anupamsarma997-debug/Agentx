@@ -75,6 +75,7 @@ fun DashboardScreen(
     val isScanning by viewModel.isScanning.collectAsState()
     val isAgentWorkflowRunning by viewModel.isAgentWorkflowRunning.collectAsState()
     val agentRunStatus by viewModel.agentRunStatus.collectAsState()
+    val lastAgentRunSummary by viewModel.lastAgentRunSummary.collectAsState()
 
     Column(
         modifier = modifier
@@ -110,7 +111,7 @@ fun DashboardScreen(
                 ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(if (isScanning) Color(0xFFE7A23B) else Color(0xFF36A875)))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isScanning) "Working" else "Control", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isScanning || isAgentWorkflowRunning) "Working" else "Control", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -180,6 +181,23 @@ fun DashboardScreen(
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text(agentRunStatus, color = Ink, fontSize = 11.sp, lineHeight = 17.sp)
+                if (!lastAgentRunSummary.isNullOrBlank()) {
+                    Spacer(Modifier.height(7.dp))
+                    Surface(
+                        color = Color(0xFFF0EDFF),
+                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "LAST RUN  •  $lastAgentRunSummary",
+                            color = Color(0xFF493A82),
+                            fontSize = 10.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = onRunAgents,
