@@ -14,8 +14,8 @@ export function parseJsonOutput(text) {
   return { text: cleaned.slice(0, 12000) };
 }
 
-export async function generateAgentOutput({ system, input, useSearch = false, maxOutputTokens = 900 }) {
-  const key = process.env.GEMINI_API_KEY;
+export async function generateAgentOutput({ apiKey: requestApiKey, system, input, useSearch = false, maxOutputTokens = 900 }) {
+  const key = requestApiKey || process.env.GEMINI_API_KEY;
   if (!key) throw new Error("Backend Gemini key is not configured");
   const payload = {
     contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
