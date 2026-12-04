@@ -31,7 +31,7 @@ export async function generateAgentOutput({ apiKey: requestApiKey, system, input
       "x-goog-api-key": key
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(45000)
+    signal: AbortSignal.timeout(12000)
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
