@@ -17,7 +17,7 @@ class MetaInsightsClient(
     private val tokenStore: SecureTokenStore
 ) {
     companion object {
-        private const val GRAPH_VERSION = "v20.0"
+        private const val GRAPH_VERSION = "v27.0"
         private val METRICS = listOf(
             "page_impressions",
             "page_engaged_users",
