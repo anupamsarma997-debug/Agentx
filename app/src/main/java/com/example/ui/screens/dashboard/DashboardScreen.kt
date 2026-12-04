@@ -65,6 +65,7 @@ fun DashboardScreen(
     onNavigateToOpportunities: () -> Unit = {},
     onNavigateToQueue: () -> Unit = {},
     onNavigateToReels: () -> Unit = {},
+    onRunAgents: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val draftCount by viewModel.draftContentCount.collectAsState()
@@ -74,6 +75,8 @@ fun DashboardScreen(
     val memeCount by viewModel.memeCount.collectAsState()
     val reelCount by viewModel.reelCount.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
+    val isAgentWorkflowRunning by viewModel.isAgentWorkflowRunning.collectAsState()
+    val agentRunStatus by viewModel.agentRunStatus.collectAsState()
 
     Column(
         modifier = modifier
@@ -168,6 +171,34 @@ fun DashboardScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("Approved", approvedCount.toString(), "Ready for your action", Color(0xFFE0F6EA), Modifier.weight(1f), "03")
             MetricTile("Attention", failedCount.toString(), "Failed or blocked", Color(0xFFFFE7E8), Modifier.weight(1f), "04")
+        }
+
+        // Actual coordinated workflow status and manual run control
+        SectionHeading("AGENT WORKFLOW", "Run the ten specialist stages together")
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("agent_workflow_card"),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(agentRunStatus, color = Ink, fontSize = 11.sp, lineHeight = 17.sp)
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onRunAgents,
+                    enabled = !isAgentWorkflowRunning,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (isAgentWorkflowRunning) "Agents working…" else "Run all 10 agents")
+                }
+                Text(
+                    "The team creates drafts only. Publishing remains locked until you approve content.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
         }
 
         // Ten-role team
