@@ -16,6 +16,7 @@ Set these server-side environment variables (never put them in the Android APK):
 
 - `GEMINI_API_KEY`: optional server-side Google AI Studio API key. If omitted, the Android app sends its configured Gemini key to this private backend over HTTPS for the duration of a request; the backend does not persist or log it.
 - `AGENT_ALLOWED_EMAIL`: the one verified Google account allowed to use this private agent workspace.
+- `FIREBASE_PROJECT_ID`: optional; defaults to `yourthikana-e53a5`. Firebase ID tokens from any other project are rejected.
 
 Deploy this directory as the Vercel project root. Node.js 20+ is required.
 
@@ -24,7 +25,7 @@ Endpoints:
 - `GET /api/health`: readiness information (never returns secrets).
 - `POST /api/agents/run`: requires `Authorization: Bearer <Firebase ID token>`.
 
-The Firebase ID token's signature is checked against Google's published Secure Token certificates. The token must have a verified email matching `AGENT_ALLOWED_EMAIL`.
+The Firebase ID token's signature is checked against Google's published Secure Token certificates. Its audience/issuer must match `FIREBASE_PROJECT_ID`, and its verified email must match `AGENT_ALLOWED_EMAIL`.
 
 ## Request
 
