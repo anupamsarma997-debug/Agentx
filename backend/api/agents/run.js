@@ -23,6 +23,11 @@ export default async function handler(req, res) {
     recentRequests.set(identity.uid, now);
 
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
+    const headerKey = req.headers["x-gemini-api-key"];
+    const requestGeminiKey = Array.isArray(headerKey) ? headerKey[0] : headerKey;
+    if (!process.env.GEMINI_API_KEY && (!requestGeminiKey || requestGeminiKey.length < 20 || requestGeminiKey.length > 256)) {
+      return res.status(503).json({ error: "Add a valid Gemini API key in the Android app Settings before running agents." });
+    }
     if (JSON.stringify(body).length > 24_000) {
       return res.status(413).json({ error: "Agent request is too large." });
     }
@@ -31,7 +36,8 @@ export default async function handler(req, res) {
       locationFocus: body.locationFocus,
       previousCampaigns: body.previousCampaigns,
       performanceMetrics: body.performanceMetrics,
-      socialAccountStatus: body.socialAccountStatus
+      socialAccountStatus: body.socialAccountStatus,
+      geminiApiKey: requestGeminiKey
     });
     return res.status(result.workflowStatus === "COMPLETED" ? 200 : 207).json(result);
   } catch (error) {
