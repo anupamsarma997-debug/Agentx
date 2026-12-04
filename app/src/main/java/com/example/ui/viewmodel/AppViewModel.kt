@@ -2786,9 +2786,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 connectDirectFacebookPage()
             }
 
-            // Auto-approve draft if publishing directly
+            // Strict human approval gate: publisher agent cannot approve its own draft.
             if (item.generationStatusEnum != GenerationStatus.APPROVED) {
-                contentDao.updateStatus(item.id, GenerationStatus.APPROVED.name)
+                val approvalMessage = "Pehle Content Library mein is draft ko approve karein. Publisher Agent khud approval nahi de sakta."
+                showMessage(approvalMessage)
+                onComplete(false, approvalMessage)
+                return@launch
             }
 
             val page = metaConnection.value.facebookPage ?: FacebookPageInfo("fb_default", "Official Facebook Page", isConnected = true)
