@@ -51,10 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.viewmodel.AppViewModel
 
-private val Ink = Color(0xFF101828)
-private val Muted = Color(0xFF667085)
-private val Mint = Color(0xFFB7F7D8)
+private val Ink = Color(0xFF17152B)
+private val Muted = Color(0xFF77758A)
+private val Canvas = Color(0xFFF6F5FA)
 private val Violet = Color(0xFF7657E8)
+private val Mint = Color(0xFFBDF5D7)
+private val Line = Color(0xFFECEAF2)
 
 @Composable
 fun DashboardScreen(
@@ -76,122 +78,229 @@ fun DashboardScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F6FA))
+            .background(Canvas)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        // Brand header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text("MYTHIKANA", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("Agent Command Center", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your brand's daily creative operations", color = Muted, fontSize = 13.sp)
-            }
-            Surface(color = Color(0xFFE9E5FF), shape = RoundedCornerShape(16.dp), modifier = Modifier.size(48.dp)) {
+            Surface(
+                modifier = Modifier.size(46.dp),
+                shape = RoundedCornerShape(15.dp),
+                color = Violet
+            ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = "MyThikana AI", tint = Violet, modifier = Modifier.size(26.dp))
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "MyThikana AI", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text("MYTHIKANA", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("AI Growth Studio", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Surface(color = Color.White, shape = CircleShape, shadowElevation = 2.dp) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (isScanning) Color(0xFFE7A23B) else Color(0xFF36A875)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isScanning) "Working" else "Control", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
+        // Hero / primary action
         Card(
             modifier = Modifier.fillMaxWidth().testTag("dashboard_header_card"),
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
             Column(
-                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF172554), Color(0xFF45328A), Color(0xFF7048C8))))
-                    .padding(20.dp)
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF19152F), Color(0xFF3B286F), Color(0xFF7657E8))))
+                    .padding(21.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0x33FFFFFF), shape = CircleShape) {
-                        Text("TODAY'S MISSION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                    Surface(color = Color(0x26FFFFFF), shape = RoundedCornerShape(50)) {
+                        Text("YOUR DAILY COMMAND", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Text(if (isScanning) "Preparing…" else "Ready to create", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("10 SPECIALIST ROLES", color = Color(0xFFDCD5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.height(16.dp))
-                Text("Make MyThikana\nimpossible to ignore.", color = Color.White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(17.dp))
+                Text("Turn attention into\nreal enquiries.", color = Color.White, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Create useful, original content that helps travellers discover stays and helps property owners get direct enquiries.", color = Color(0xFFE5E7EB), fontSize = 13.sp, lineHeight = 19.sp)
-                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Create helpful travel content that connects guests with stays and property owners with direct enquiries.",
+                    color = Color(0xFFE5E1F2), fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(19.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Button(onClick = onNavigateToQueue, colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color(0xFF12352A))) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Button(
+                        onClick = onNavigateToQueue,
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color(0xFF173B2C)),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Review content")
+                        Text("Review drafts", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(onClick = onNavigateToOpportunities, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                        Text("Explore trends")
-                    }
+                    OutlinedButton(
+                        onClick = onNavigateToOpportunities,
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("Find trends") }
                 }
             }
         }
 
+        // Live content snapshot
+        SectionHeading("CONTENT SNAPSHOT", "Your real saved-content counts")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile("Needs review", reviewCount.toString(), "Awaiting your approval", Color(0xFFFFF1D6), Modifier.weight(1f))
-            MetricTile("Draft library", draftCount.toString(), "Saved on this device", Color(0xFFE9E5FF), Modifier.weight(1f))
+            MetricTile("To review", reviewCount.toString(), "Your approval needed", Color(0xFFFFF0D8), Modifier.weight(1f), "01")
+            MetricTile("Draft library", draftCount.toString(), "Saved drafts", Color(0xFFECE7FF), Modifier.weight(1f), "02")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile("Approved", approvedCount.toString(), "Ready for your action", Color(0xFFDDF8EB), Modifier.weight(1f))
-            MetricTile("Needs attention", failedCount.toString(), "Failed or blocked", Color(0xFFFFE4E6), Modifier.weight(1f))
+            MetricTile("Approved", approvedCount.toString(), "Ready for your action", Color(0xFFE0F6EA), Modifier.weight(1f), "03")
+            MetricTile("Attention", failedCount.toString(), "Failed or blocked", Color(0xFFFFE7E8), Modifier.weight(1f), "04")
         }
 
-        SectionHeading("YOUR SPECIALIST TEAM", "Agent roles and current readiness")
-        AgentRow("1. Trend Scout", "Finds current topics and references", Icons.Default.Search, "Needs live source")
-        AgentRow("2. Research Agent", "Collects source-backed facts and trend context", Icons.Default.AutoAwesome, "Needs live research API")
-        AgentRow("3. Fact Checker", "Checks claims before content is approved", Icons.Default.Shield, "Review gate")
-        AgentRow("4. Meme Creator", "Creates MyThikana-first meme drafts", Icons.Default.Palette, "$memeCount saved")
-        AgentRow("5. Reel Director", "Plans scenes and assembles phone footage", Icons.Default.Movie, "$reelCount saved")
-        AgentRow("6. Brand Guardian", "Keeps copy aligned with direct-owner-contact model", Icons.Default.CheckCircle, "Rules enabled")
-        AgentRow("7. Audience Analyst", "Studies audience response and content fit", Icons.Default.QueryStats, "Needs platform data")
-        AgentRow("8. Quality Checker", "Reviews clarity, originality and policy before approval", Icons.Default.CheckCircle, "Pre-publish review")
-        AgentRow("9. Publisher Agent", "Publishes only after your approval and valid API access", Icons.Default.Share, "Approval + API required")
-        AgentRow("10. Growth Analyst", "Learns from connected platform performance", Icons.Default.QueryStats, "Needs analytics")
+        // Ten-role team
+        SectionHeading("THE AGENT TEAM", "10 specialist responsibilities • honest readiness")
+        AgentCardRow(
+            AgentInfo("Trend Scout", "Trend discovery", Icons.Default.Search, "Needs live source"),
+            AgentInfo("Research Agent", "Source-backed research", Icons.Default.AutoAwesome, "Needs research API")
+        )
+        AgentCardRow(
+            AgentInfo("Fact Checker", "Claim verification", Icons.Default.Shield, "Review gate"),
+            AgentInfo("Meme Creator", "Brand meme drafts", Icons.Default.Palette, "$memeCount saved")
+        )
+        AgentCardRow(
+            AgentInfo("Reel Director", "Reel scripts & edits", Icons.Default.Movie, "$reelCount saved"),
+            AgentInfo("Brand Guardian", "Brand truth rules", Icons.Default.CheckCircle, "Rules enabled")
+        )
+        AgentCardRow(
+            AgentInfo("Audience Analyst", "Audience insights", Icons.Default.QueryStats, "Needs platform data"),
+            AgentInfo("Quality Checker", "Pre-publish review", Icons.Default.CheckCircle, "Review step")
+        )
+        AgentCardRow(
+            AgentInfo("Publisher Agent", "Approved publishing", Icons.Default.Share, "Approval + API"),
+            AgentInfo("Growth Analyst", "Performance learning", Icons.Default.QueryStats, "Needs analytics")
+        )
 
-        SectionHeading("CONTENT WORKSPACE", "Create, inspect and export")
-        WorkspaceAction("Content Library", "Preview, copy, download and manually share drafts", Icons.Default.Share, onNavigateToQueue)
-        WorkspaceAction("Reel Studio", "Build a vertical Reel from your clips and captions", Icons.Default.Movie, onNavigateToReels)
-        WorkspaceAction("Trend Research", "Explore opportunities and source-backed topics", Icons.Default.Search, onNavigateToOpportunities)
+        // Main tools
+        SectionHeading("CREATE & MANAGE", "Your everyday workspaces")
+        WorkspaceAction("Content Library", "Preview • copy • download • manual share", Icons.Default.Share, onNavigateToQueue)
+        WorkspaceAction("Reel Studio", "Make a vertical Reel from your video clips", Icons.Default.Movie, onNavigateToReels)
+        WorkspaceAction("Trend Research", "Explore opportunities and topic ideas", Icons.Default.Search, onNavigateToOpportunities)
 
+        // Account / publishing setup
         Card(
             modifier = Modifier.fillMaxWidth().testTag("dashboard_status_badge"),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudOff, contentDescription = null, tint = Color(0xFFB54708))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Publishing connection", color = Ink, fontWeight = FontWeight.Bold)
+                    Surface(color = Color(0xFFFFF1DC), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.CloudOff, contentDescription = null, tint = Color(0xFFB66A18))
+                        }
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Social account connections", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Connect only when you want publishing integrations", color = Muted, fontSize = 10.sp)
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text("Social accounts are not assumed to be connected. Connect an eligible account before enabling automatic publishing.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = onNavigateToMetaConnection, modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Accounts are not assumed to be connected. Public posts remain behind your approval; live trend research and analytics need their own integrations.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(13.dp))
+                OutlinedButton(
+                    onClick = onNavigateToMetaConnection,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
                     Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("Manage account connections")
+                    Text("Manage connections")
                 }
-                Text("Public posts always require your approval. Trend research and platform analytics need live integrations.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+private data class AgentInfo(
+    val name: String,
+    val task: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val readiness: String
+)
+
+@Composable
+private fun AgentCardRow(first: AgentInfo, second: AgentInfo) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        AgentMiniCard(first, Modifier.weight(1f))
+        AgentMiniCard(second, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun MetricTile(title: String, value: String, note: String, tint: Color, modifier: Modifier = Modifier) {
+private fun AgentMiniCard(agent: AgentInfo, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFF0EDFF), shape = RoundedCornerShape(11.dp), modifier = Modifier.size(34.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(agent.icon, contentDescription = null, tint = Violet, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFB8B4C7)))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(agent.name, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(agent.task, color = Muted, fontSize = 10.sp, maxLines = 1)
+            Spacer(Modifier.height(8.dp))
+            Surface(color = Color(0xFFF5F3FA), shape = RoundedCornerShape(7.dp)) {
+                Text(agent.readiness, color = Color(0xFF625C78), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    title: String,
+    value: String,
+    note: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    index: String
+) {
     Card(modifier = modifier, shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(14.dp)) {
-            Text(title, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(value, color = Ink, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-            Surface(color = tint, shape = RoundedCornerShape(8.dp)) {
-                Text(note, color = Ink, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(index, color = Violet, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text(value, color = Ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Surface(color = tint, shape = RoundedCornerShape(7.dp)) {
+                Text(note, color = Ink, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp), maxLines = 1)
             }
         }
     }
@@ -199,40 +308,34 @@ private fun MetricTile(title: String, value: String, note: String, tint: Color, 
 
 @Composable
 private fun SectionHeading(title: String, subtitle: String) {
-    Column {
-        Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-        Text(subtitle, color = Muted, fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun AgentRow(name: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, state: String) {
-    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(color = Color(0xFFF0EDFF), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = Violet) }
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = Muted, fontSize = 10.sp)
-            }
-            Text(state, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
+        Text(subtitle, color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun WorkspaceAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(24.dp))
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(color = Color(0xFFF0EDFF), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(21.dp))
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = Muted, fontSize = 11.sp)
+                Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Muted, fontSize = 10.sp)
             }
-            Text("OPEN  ›", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text("OPEN  ›", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
