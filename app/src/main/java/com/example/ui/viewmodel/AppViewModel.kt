@@ -1987,6 +1987,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val socialStatus = if (!pageId.isNullOrBlank()) "CONNECTED" else "NOT_CONNECTED"
             val response = agentOrchestratorClient.runTeam(
                 firebaseIdToken = idToken,
+                geminiApiKey = GeminiClient.resolveApiKey(),
                 language = "HINGLISH",
                 locationFocus = "India-wide, with Assam and Northeast India priority",
                 previousCampaigns = previousCampaigns,
