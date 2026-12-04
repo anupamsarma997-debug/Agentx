@@ -24,6 +24,7 @@ class AgentOrchestratorClient(
 
     suspend fun runTeam(
         firebaseIdToken: String,
+        geminiApiKey: String,
         language: String,
         locationFocus: String,
         previousCampaigns: List<JSONObject>,
@@ -45,6 +46,7 @@ class AgentOrchestratorClient(
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/api/agents/run")
             .header("Authorization", "Bearer $firebaseIdToken")
+            .header("X-Gemini-Api-Key", geminiApiKey)
             .header("Accept", "application/json")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
