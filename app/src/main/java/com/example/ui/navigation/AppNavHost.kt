@@ -43,6 +43,9 @@ fun AppNavHost(
                 },
                 onNavigateToQueue = {
                     navController.navigate(Screen.ContentQueue.route)
+                },
+                onNavigateToReels = {
+                    navController.navigate(Screen.ReelStudio.route)
                 }
             )
         }
