@@ -10,6 +10,19 @@ A Vercel Node.js serverless backend for the Android MyThikana Agent app.
 - Does not invent audience metrics. Audience and growth agents report `NO_DATA` when no real metrics are supplied.
 - Never publishes or schedules a public post. Publisher Agent creates a waiting-for-approval plan; the Android app's existing Meta integration is used only after a person approves a draft.
 
+## Android Firebase Google Sign-In setup
+
+The Android app must include its Firebase configuration to authenticate the founder before the private ten-agent workflow can run.
+
+1. In Firebase Console, open the Firebase project used by the Social Agent and register an Android app with package name `com.aistudio.socialagent.vrtxqa` (or use the exact package already registered for this app).
+2. Enable Google as a sign-in provider in Firebase Authentication.
+3. Download that Android app's `google-services.json`.
+4. In the GitHub repository, open Settings → Secrets and variables → Actions → New repository secret.
+5. Name the secret `GOOGLE_SERVICES_JSON_BASE64`. Its value must be the Base64 encoding of the complete `google-services.json` file. Do not paste the JSON or API keys into chat.
+6. Add the SHA-1/SHA-256 fingerprints for the APK signing certificate to the Android app settings in Firebase. The release workflow restores the configured debug keystore when one is present in the repository; use the matching signing certificate fingerprints.
+
+The APK workflow restores this secret to `app/google-services.json` during the build. If the secret is missing, the APK can still compile, but Google/Firebase sign-in and the authenticated ten-agent cloud run will not work. The app must show this as unavailable, not as a successful agent run.
+
 ## Vercel setup
 
 Set these server-side environment variables (never put them in the Android APK):
