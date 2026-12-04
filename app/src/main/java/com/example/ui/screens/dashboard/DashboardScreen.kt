@@ -204,11 +204,11 @@ fun DashboardScreen(
         // Ten-role team
         SectionHeading("THE AGENT TEAM", "10 specialist responsibilities • honest readiness")
         AgentCardRow(
-            AgentInfo("Trend Scout", "Trend discovery", Icons.Default.Search, "Needs live source"),
-            AgentInfo("Research Agent", "Source-backed research", Icons.Default.AutoAwesome, "Needs research API")
+            AgentInfo("Trend Scout", "Trend discovery", Icons.Default.Search, "Google Search grounding"),
+            AgentInfo("Research Agent", "Source-backed research", Icons.Default.AutoAwesome, "Grounded web research")
         )
         AgentCardRow(
-            AgentInfo("Fact Checker", "Claim verification", Icons.Default.Shield, "Review gate"),
+            AgentInfo("Fact Checker", "Claim verification", Icons.Default.Shield, "Evidence cross-check"),
             AgentInfo("Meme Creator", "Brand meme drafts", Icons.Default.Palette, "$memeCount saved")
         )
         AgentCardRow(
@@ -216,12 +216,12 @@ fun DashboardScreen(
             AgentInfo("Brand Guardian", "Brand truth rules", Icons.Default.CheckCircle, "Rules enabled")
         )
         AgentCardRow(
-            AgentInfo("Audience Analyst", "Audience insights", Icons.Default.QueryStats, "Needs platform data"),
-            AgentInfo("Quality Checker", "Pre-publish review", Icons.Default.CheckCircle, "Review step")
+            AgentInfo("Audience Analyst", "Audience insights", Icons.Default.QueryStats, "Meta Insights permission"),
+            AgentInfo("Quality Checker", "Pre-publish review", Icons.Default.CheckCircle, "Quality gate")
         )
         AgentCardRow(
-            AgentInfo("Publisher Agent", "Approved publishing", Icons.Default.Share, "Approval + API"),
-            AgentInfo("Growth Analyst", "Performance learning", Icons.Default.QueryStats, "Needs analytics")
+            AgentInfo("Publisher Agent", "Approved publishing", Icons.Default.Share, "Human approval required"),
+            AgentInfo("Growth Analyst", "Performance learning", Icons.Default.QueryStats, "Metrics-gated analysis")
         )
 
         // Main tools
