@@ -4,7 +4,8 @@ export default function handler(_req, res) {
     service: "MyThikana Agent Orchestrator",
     status: "online",
     orchestration: "10 specialist stages",
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    geminiServerKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    requestScopedGeminiKeySupported: true,
     firebaseAuthConfigured: Boolean(process.env.AGENT_ALLOWED_EMAIL),
     publishing: "approval-gated in Android app",
     persistence: "workflow results are returned to the authenticated app and saved locally"
