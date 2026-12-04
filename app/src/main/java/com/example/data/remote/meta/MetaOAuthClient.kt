@@ -121,7 +121,7 @@ class MetaOAuthClient(
     private var activeStateNonce: String? = null
 
     companion object {
-        const val OAUTH_DIALOG_URL = "https://www.facebook.com/v19.0/dialog/oauth"
+        const val OAUTH_DIALOG_URL = "https://www.facebook.com/v27.0/dialog/oauth"
         const val TOKEN_KEY_PAGE_ACCESS = "meta_page_access_token"
         const val TOKEN_KEY_USER_ACCESS = "meta_user_access_token"
     }
