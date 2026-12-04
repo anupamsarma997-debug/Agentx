@@ -1,0 +1,49 @@
+# MyThikana Agent Orchestrator
+
+A Vercel Node.js serverless backend for the Android MyThikana Agent app.
+
+## What it does
+
+- Verifies Firebase ID tokens and restricts access to `AGENT_ALLOWED_EMAIL`.
+- Runs ten distinct Gemini specialist calls: Trend Scout, Research Agent, Fact Checker, Meme Creator, Reel Director, Brand Guardian, Audience Analyst, Quality Checker, Publisher Agent and Growth Analyst.
+- Uses Gemini Google Search grounding for trend discovery, research and fact-checking; returns source URLs where grounding metadata is available.
+- Does not invent audience metrics. Audience and growth agents report `NO_DATA` when no real metrics are supplied.
+- Never publishes or schedules a public post. Publisher Agent creates a waiting-for-approval plan; the Android app's existing Meta integration is used only after a person approves a draft.
+
+## Vercel setup
+
+Set these server-side environment variables (never put them in the Android APK):
+
+- `GEMINI_API_KEY`: Google AI Studio API key.
+- `AGENT_ALLOWED_EMAIL`: the one verified Google account allowed to use this private agent workspace.
+
+Deploy this directory as the Vercel project root. Node.js 20+ is required.
+
+Endpoints:
+
+- `GET /api/health`: readiness information (never returns secrets).
+- `POST /api/agents/run`: requires `Authorization: Bearer <Firebase ID token>`.
+
+The Firebase ID token's signature is checked against Google's published Secure Token certificates. The token must have a verified email matching `AGENT_ALLOWED_EMAIL`.
+
+## Request
+
+```json
+{
+  "language": "HINGLISH",
+  "locationFocus": "India, Northeast priority",
+  "previousCampaigns": [],
+  "performanceMetrics": { "status": "NO_DATA" },
+  "socialAccountStatus": "CONNECTED"
+}
+```
+
+The response contains the ten agent states, source references, three meme drafts, one Reel script, quality status and a publisher approval gate.
+
+## Persistence and daily runs
+
+The endpoint is stateless by design. The Android app persists returned drafts in its Room database and supplies a short campaign history on the next run. The app-open daily guard controls one run per India-local day. This avoids adding a paid database or exposing Meta tokens to the backend. A cloud-only cron that can keep working when the phone is off is intentionally not claimed by this first release.
+
+## Cost and safety
+
+Ten specialist calls use Gemini API quota and may incur charges if the account's free quota is exceeded. Google Search grounding availability and quota depend on the Gemini project. Do not enable unattended publishing. Review all source-backed claims and every draft before publishing.
