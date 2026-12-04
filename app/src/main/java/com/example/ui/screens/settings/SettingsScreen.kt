@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.remote.auth.AuthState
 import com.example.ui.viewmodel.AppViewModel
 import kotlin.math.roundToInt
 
@@ -329,6 +330,49 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (authState is AuthState.ConfigurationRequired) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFFFF1DC),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "CLOUD AGENTS LOCKED — FIREBASE SETUP NEEDED",
+                                    color = Color(0xFF8A4B08),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Text(
+                                    text = "This APK was built without google-services.json. Google login and the authenticated 10-agent cloud run will not work until the Firebase Android config is added to GitHub Actions as GOOGLE_SERVICES_JSON and a new APK is built.",
+                                    color = Color(0xFF6B4A24),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    text = "Android package: com.aistudio.socialagent.vrtxqa",
+                                    color = Color(0xFF6B4A24),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "Build SHA-1: 4E:DC:9C:91:16:29:15:A1:80:8C:38:66:9A:68:65:C8:37:AB:B1:E2",
+                                    color = Color(0xFF6B4A24),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "Build SHA-256: FA:AE:D0:68:FE:B0:5A:DE:5C:33:47:D2:89:DE:81:B5:5D:11:0D:F7:7F:67:6A:D3:38:AA:F5:FF:61:9E:6D:19",
+                                    color = Color(0xFF6B4A24),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "Never paste Firebase config or API keys into public GitHub files or chat.",
+                                    color = Color(0xFF6B4A24),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
                         onClick = { viewModel.signInWithGoogle() },
