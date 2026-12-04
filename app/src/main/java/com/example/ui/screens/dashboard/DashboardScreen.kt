@@ -58,6 +58,222 @@ private val Violet = Color(0xFF7657E8)
 private val Mint = Color(0xFFBDF5D7)
 private val Line = Color(0xFFECEAF2)
 
+@Composable
+fun DashboardScreen(
+    viewModel: AppViewModel,
+    onNavigateToMetaConnection: () -> Unit = {},
+    onNavigateToOpportunities: () -> Unit = {},
+    onNavigateToQueue: () -> Unit = {},
+    onNavigateToReels: () -> Unit = {},
+    onRunAgents: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val draftCount by viewModel.draftContentCount.collectAsState()
+    val reviewCount by viewModel.reviewRequiredCount.collectAsState()
+    val approvedCount by viewModel.approvedContentCount.collectAsState()
+    val failedCount by viewModel.failedContentCount.collectAsState()
+    val isScanning by viewModel.isScanning.collectAsState()
+    val isAgentWorkflowRunning by viewModel.isAgentWorkflowRunning.collectAsState()
+    val agentRunStatus by viewModel.agentRunStatus.collectAsState()
+    val lastAgentRunSummary by viewModel.lastAgentRunSummary.collectAsState()
+    val hasCompletedRun = !lastAgentRunSummary.isNullOrBlank()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Canvas)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // Brand header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(46.dp),
+                shape = RoundedCornerShape(15.dp),
+                color = Violet
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "MyThikana AI", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text("MYTHIKANA", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("AI Agent Command Center", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Surface(color = Color.White, shape = CircleShape, shadowElevation = 2.dp) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (isScanning) Color(0xFFE7A23B) else Color(0xFF36A875)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isScanning || isAgentWorkflowRunning) "Working" else "Control", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Hero / primary action
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("dashboard_header_card"),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF19152F), Color(0xFF3B286F), Color(0xFF7657E8))))
+                    .padding(21.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0x26FFFFFF), shape = RoundedCornerShape(50)) {
+                        Text("AUTONOMOUS SOCIAL WORKSPACE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(if (isAgentWorkflowRunning) "LIVE WORKFLOW" else if (hasCompletedRun) "LAST RUN SAVED" else "AWAITING FIRST RUN", color = Color(0xFFDCD5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(17.dp))
+                Text("Your AI team.\nOne command.", color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Research trends, verify facts, create MyThikana content and prepare it for your approval—all from one workspace.",
+                    color = Color(0xFFE5E1F2), fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(19.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(
+                        onClick = onNavigateToQueue,
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color(0xFF173B2C)),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Review drafts", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onNavigateToOpportunities,
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("Find trends") }
+                }
+            }
+        }
+
+        // Live content snapshot
+        SectionHeading("CONTENT SNAPSHOT", "Your real saved-content counts")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile("To review", reviewCount.toString(), "Your approval needed", Color(0xFFFFF0D8), Modifier.weight(1f), "01")
+            MetricTile("Draft library", draftCount.toString(), "Saved drafts", Color(0xFFECE7FF), Modifier.weight(1f), "02")
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricTile("Approved", approvedCount.toString(), "Ready for your action", Color(0xFFE0F6EA), Modifier.weight(1f), "03")
+            MetricTile("Attention", failedCount.toString(), "Failed or blocked", Color(0xFFFFE7E8), Modifier.weight(1f), "04")
+        }
+
+        // Actual coordinated workflow status and manual run control
+        SectionHeading("MISSION CONTROL", "See the real workflow state—not decorative agent labels")
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("agent_workflow_card"),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(if (isAgentWorkflowRunning) "THE CLOUD TEAM IS PROCESSING THIS RUN" else if (hasCompletedRun) "LATEST WORKFLOW RESULT" else "NO VERIFIED CLOUD RUN YET", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(agentRunStatus, color = Ink, fontSize = 12.sp, lineHeight = 19.sp)
+                if (!lastAgentRunSummary.isNullOrBlank()) {
+                    Spacer(Modifier.height(7.dp))
+                    Surface(
+                        color = Color(0xFFF0EDFF),
+                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "LAST RUN  •  $lastAgentRunSummary",
+                            color = Color(0xFF493A82),
+                            fontSize = 10.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onRunAgents,
+                    enabled = !isAgentWorkflowRunning,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (isAgentWorkflowRunning) "Agents working…" else "Run all 10 agents")
+                }
+                Text(
+                    "The team creates drafts only. Publishing remains locked until you approve content.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
+        }
+
+        // Ten-role team
+        SectionHeading("YOUR SPECIALIST TEAM", "10 roles • status changes only when the workflow reports it")
+        AgentCardRow(AgentInfo("01", "Trend Scout", "Find current social trends", Icons.Default.Search), AgentInfo("02", "Research Agent", "Collect source-backed context", Icons.Default.AutoAwesome), isAgentWorkflowRunning, hasCompletedRun)
+        AgentCardRow(AgentInfo("03", "Fact Checker", "Check claims against evidence", Icons.Default.Shield), AgentInfo("04", "Meme Creator", "Create original brand memes", Icons.Default.Palette), isAgentWorkflowRunning, hasCompletedRun)
+        AgentCardRow(AgentInfo("05", "Reel Director", "Plan Reels and edit supplied clips", Icons.Default.Movie), AgentInfo("06", "Brand Guardian", "Protect brand accuracy", Icons.Default.CheckCircle), isAgentWorkflowRunning, hasCompletedRun)
+        AgentCardRow(AgentInfo("07", "Audience Analyst", "Understand audience signals", Icons.Default.QueryStats), AgentInfo("08", "Quality Checker", "Review quality before approval", Icons.Default.CheckCircle), isAgentWorkflowRunning, hasCompletedRun)
+        AgentCardRow(AgentInfo("09", "Publisher Agent", "Prepare approved content for publishing", Icons.Default.Share), AgentInfo("10", "Growth Analyst", "Learn from performance data", Icons.Default.QueryStats), isAgentWorkflowRunning, hasCompletedRun)
+
+        // Main tools
+        SectionHeading("CREATE & MANAGE", "Your everyday workspaces")
+        WorkspaceAction("Content Library", "Preview • copy • download • manual share", Icons.Default.Share, onNavigateToQueue)
+        WorkspaceAction("Reel Studio", "Make a vertical Reel from your video clips", Icons.Default.Movie, onNavigateToReels)
+        WorkspaceAction("Trend Research", "Explore opportunities and topic ideas", Icons.Default.Search, onNavigateToOpportunities)
+
+        // Account / publishing setup
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("dashboard_status_badge"),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.padding(17.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFFFF1DC), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.CloudOff, contentDescription = null, tint = Color(0xFFB66A18))
+                        }
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Social account connections", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Connect only when you want publishing integrations", color = Muted, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Accounts are not assumed to be connected. Public posts remain behind your approval; live trend research and analytics need their own integrations.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+                )
+                Spacer(Modifier.height(13.dp))
+                OutlinedButton(
+                    onClick = onNavigateToMetaConnection,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("Manage connections")
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
 private data class AgentInfo(
     val number: String,
     val name: String,
@@ -101,7 +317,7 @@ private fun AgentMiniCard(agent: AgentInfo, isRunning: Boolean, hasRun: Boolean,
 }
 
 @Composable
-private fun MetricTile(
+(
     title: String,
     value: String,
     note: String,
