@@ -32,7 +32,7 @@ async function runRole(id, name, task, input, options = {}) {
   const startedAt = Date.now();
   try {
     const result = await generateAgentOutput({
-      system: `${ROLE_SYSTEM[task]}\n\nBrand brief: ${JSON.stringify(BRAND)}`,
+      apiKey: options.apiKey,\n      system: `${ROLE_SYSTEM[task]}\n\nBrand brief: ${JSON.stringify(BRAND)}`,
       input,
       useSearch: Boolean(options.useSearch),
       maxOutputTokens: options.maxOutputTokens || 850
@@ -51,6 +51,10 @@ async function runRole(id, name, task, input, options = {}) {
 }
 
 export async function runMyThikanaAgentTeam(request) {
+  const apiKey = request.geminiApiKey || process.env.GEMINI_API_KEY;
+  const run = (id, name, task, input, options = {}) =>
+    runRole(id, name, task, input, { ...options, apiKey });
+
   const base = {
     brand: BRAND,
     language: request.language === "ASSAMESE" ? "Roman Assamese" : "Hinglish",
@@ -61,7 +65,7 @@ export async function runMyThikanaAgentTeam(request) {
       ? request.performanceMetrics : { status: "NO_DATA" }
   };
 
-  const trend = await runRole("trend-scout", "Trend Scout", "trend", {
+  const trend = await run("trend-scout", "Trend Scout", "trend", {
     ...base,
     task: "Find current, source-backed trends and meme/video angles for Indian travel and accommodation discovery."
   }, { useSearch: true, maxOutputTokens: 1000 });
