@@ -177,6 +177,24 @@ class FirebaseAuthManager(private val context: Context) {
         }
     }
 
+    /**
+     * Returns a short-lived Firebase ID token for authenticated backend requests.
+     * The token is never logged or persisted by this class.
+     */
+    suspend fun getIdToken(forceRefresh: Boolean = false): String? = withContext(Dispatchers.IO) {
+        try {
+            val auth = firebaseAuth ?: if (FirebaseApp.getApps(context).isNotEmpty()) {
+                FirebaseAuth.getInstance().also { firebaseAuth = it }
+            } else {
+                return@withContext null
+            }
+            auth.currentUser?.getIdToken(forceRefresh)?.await()?.token
+        } catch (e: Exception) {
+            AppLogger.warn("Auth", "IdToken", "Could not obtain Firebase ID token", e)
+            null
+        }
+    }
+
     fun signOut() {
         try {
             firebaseAuth?.signOut()
