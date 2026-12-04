@@ -24,6 +24,7 @@ export async function verifyFounderFirebaseToken(authorization) {
   const match = /^Bearer\s+(.+)$/i.exec(authorization || "");
   if (!match) throw new Error("Sign in to your account first");
   const token = match[1];
+  if (token.length > 8192) throw new Error("Sign-in token is too large");
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("Invalid sign-in token");
 
@@ -32,12 +33,16 @@ export async function verifyFounderFirebaseToken(authorization) {
   if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported sign-in token");
 
   const projectId = claims.aud;
-  if (typeof projectId !== "string" || !projectId || claims.iss !== `https://securetoken.google.com/${projectId}`) {
-    throw new Error("Invalid Firebase token issuer");
+  const expectedProjectId = (process.env.FIREBASE_PROJECT_ID || "yourthikana-e53a5").trim();
+  if (typeof projectId !== "string" || projectId !== expectedProjectId ||
+      claims.iss !== `https://securetoken.google.com/${expectedProjectId}`) {
+    throw new Error("Firebase token belongs to an untrusted project");
   }
   const now = Math.floor(Date.now() / 1000);
-  if (!claims.sub || claims.sub.length > 128 || !claims.exp || claims.exp <= now ||
-      !claims.iat || claims.iat > now + 60 || claims.auth_time > now + 60) {
+  if (typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 128 ||
+      !Number.isFinite(claims.exp) || claims.exp <= now ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 60 ||
+      !Number.isFinite(claims.auth_time) || claims.auth_time > now + 60) {
     throw new Error("Sign-in token expired or invalid");
   }
   if (claims.email_verified !== true) throw new Error("Verified Google account required");
