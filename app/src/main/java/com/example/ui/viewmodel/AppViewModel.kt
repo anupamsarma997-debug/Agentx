@@ -1632,6 +1632,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshMetaConnection() {
         if (!metaConnection.value.isFacebookConnected) {
+            if (metaConnection.value.isAuthenticating) {
+                metaConnectionRepository.setError(
+                    "Previous Facebook login did not return to AgentX. The pending login was cleared. Connect again using a real Page Access Token."
+                )
+            }
             metaConnectionRepository.restoreSavedConnection()
         }
     }
