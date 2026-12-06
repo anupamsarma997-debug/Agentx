@@ -415,10 +415,9 @@ fun MetaConnectionScreen(
                         // Primary Action: 1-Tap Instant Connect (Persistent)
                         Button(
                             onClick = {
-                                viewModel.connectDirectFacebookPage(
-                                    pageName = "Official Facebook Page",
-                                    pageId = "fb_page_${System.currentTimeMillis() % 10000000}"
-                                )
+                                // Never mark a fake placeholder Page as connected.
+                                // Open the real Page Access Token flow instead.
+                                showTokenDialog = true
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -428,7 +427,7 @@ fun MetaConnectionScreen(
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Connect Facebook Page (1-Tap Instant Connect)", fontWeight = FontWeight.Bold)
+                            Text("Connect using Page Access Token", fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))

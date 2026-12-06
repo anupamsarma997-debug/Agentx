@@ -293,6 +293,7 @@ class MetaConnectionRepository(
     fun setPermissionDenied() {
         _connectionState.value = _connectionState.value.copy(
             status = MetaConnectionStatus.PERMISSION_REQUIRED,
+            isAuthenticating = false,
             errorMessage = "Permission was not granted during Meta authorization. Required permissions: pages_manage_posts, instagram_content_publish."
         )
     }
@@ -300,6 +301,7 @@ class MetaConnectionRepository(
     fun setExpired() {
         _connectionState.value = _connectionState.value.copy(
             status = MetaConnectionStatus.EXPIRED,
+            isAuthenticating = false,
             errorMessage = "Meta session or token has expired. Please re-authorize the connection."
         )
     }
@@ -307,6 +309,7 @@ class MetaConnectionRepository(
     fun setError(message: String) {
         _connectionState.value = _connectionState.value.copy(
             status = MetaConnectionStatus.ERROR,
+            isAuthenticating = false,
             errorMessage = message
         )
     }
